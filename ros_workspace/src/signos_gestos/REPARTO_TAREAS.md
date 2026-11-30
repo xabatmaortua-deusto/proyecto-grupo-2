@@ -70,6 +70,15 @@ Lo único que cambia es la función `reconocer(frame_bgr)`. Por eso nos repartim
 
 ### F5 · Integración con ROS y Robótica
 
+Todo F5 se hace en la rama **`gestos/integrar-trabajovision`**, que se integra en `grupo-4-gestos` con un pull request.
+Antes de empezar hay que ponerla al día (el 30/11 iba 27 commits por detrás y no tenía commits propios):
+
+```powershell
+git fetch origin
+git switch gestos/integrar-trabajovision
+git merge --ff-only origin/grupo-4-gestos
+```
+
 | # | Tarea | Responsable | Revisa | Entregable |
 |---|---|---|---|---|
 | F5.1 | **Fin de la palabra** (`terminada`): la mano fuera del cuadro un tiempo configurable (≈1 s) | Keltse | Xabier | `comun/palabra.py` + test |
@@ -119,6 +128,7 @@ Robótica se reparte con el Equipo 9 y no debería dejar ninguna tarea de las se
 ## 6. Normas
 
 - **Un pull request por tarea**, en una rama `gestos/<tarea>`, revisado por quien pone la columna «Revisa».
+  La excepción es la integración (F5), que va toda en `gestos/integrar-trabajovision`.
 - Toda lógica nueva lleva **su test** (`python -m pytest test/...`).
 - El **conjunto de test no se toca** hasta F6.1: ni para ajustar umbrales ni para elegir el modelo.
 - Datos, vídeos y modelos van **solo al Drive**, nunca a git.
