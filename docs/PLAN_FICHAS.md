@@ -89,14 +89,14 @@ El material de clase está en [`herramientas/aruco/`](../herramientas/aruco/READ
 - [ ] Comprobar con una regla la regla de 100 mm de la hoja y el lado de un marcador (80 mm). Si no dan, volver a
       imprimir. La hoja tiene que estar plana: mejor pegada a un cartón.
 
-**Calibrar (con la cámara ya en su sitio y en manual)**
-- [ ] Fijar resolución (4K), enfoque, exposición y balance de blancos, los mismos que se usarán luego. Si cambian el
-      enfoque, la exposición o la relación de aspecto, hay que volver a calibrar.
-- [ ] `python capturar.py --cam 0 --width 3840 --height 2160`: unas 30 capturas de la hoja con al menos 3 marcadores,
-      con inclinaciones y distancias distintas y pasando por las esquinas de la imagen (donde la lente deforma más).
-- [ ] `python calibrar.py capturas/` → `calibracion_camara.json`. El "error de ajuste" de la tabla tiene que bajar
-      mucho. Si sigue alto, el modelo sencillo no basta para el ojo de pez de la ELP (el README propone ChArUco).
-- [ ] Guardar las capturas en Drive y `calibracion_camara.json` en `signos_fichas` (es pequeño y es de nuestra cámara).
+**Calibrar** (30-11: en ROS 2, como en la práctica 2 pero con la hoja de 4 ArUco; ver [`CALIBRACION.md`](CALIBRACION.md))
+- [ ] Fijar resolución (1920 × 1080), enfoque, exposición y balance de blancos, los mismos que se usarán luego. Si
+      cambian la resolución o el enfoque, hay que volver a calibrar.
+- [ ] `ros2 launch signos_bringup camara_bandeja.launch.py` y `ros2 run signos_fichas calibrador`: la hoja por toda la
+      imagen, sin ningún otro ArUco a la vista, hasta llenar las barras X, Y, Size y Skew.
+- [ ] CALIBRATE y, si el error baja de 1,5 px, SAVE → `signos_bringup/config/camara_bandeja.yaml` (formato de
+      `camera_calibration`).
+- [ ] Subir `camara_bandeja.yaml` y pasar `bandeja.py` a `CalibracionCamara` con ese YAML.
 
 **Pegar en la bandeja y medir**
 - [ ] Recortar los 4 ArUco y pegarlos en las esquinas de un rectángulo: 0 arriba a la izquierda, 1 arriba a la derecha,
