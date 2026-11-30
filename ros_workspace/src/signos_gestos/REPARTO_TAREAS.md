@@ -81,7 +81,7 @@ git merge --ff-only origin/grupo-4-gestos
 
 | # | Tarea | Responsable | Revisa | Entregable |
 |---|---|---|---|---|
-| F5.1 | **Fin de la palabra** (`terminada`): la mano fuera del cuadro un tiempo configurable (≈1 s) | Keltse | Xabier | `comun/palabra.py` + test |
+| F5.1 | **Fin de la palabra** (`terminada`): una pausa sin letra configurable (`FIN`, 3 s) después de la última letra. **Hecho** | Keltse | Xabier | `comun/palabra.py` + test |
 | F5.2 | `nodo_gestos.py`: cámara → `reconocer` → `Palabra` → `/signos/palabra`, con `metodo:=clasico\|dl`. Se empieza con un `reconocer` falso | Xabier | Keltse | Nodo + entrada en `setup.py` |
 | F5.3 | Launch con la cámara de manos (`usb_cam`) en `signos_bringup` y prueba en simulación con el robot | Xabier | Ainhoa | Launch probado en `sim` |
 | F5.4 | `colcon build` y `colcon test` limpios (flake8 de ROS) y **pull request de `grupo-4-gestos` a `main`** | Ainhoa | Ane | PR revisado por alguien de cada parte |

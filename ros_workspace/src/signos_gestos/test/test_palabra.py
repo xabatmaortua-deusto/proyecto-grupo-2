@@ -55,3 +55,37 @@ def test_none_cuenta_como_sin_letra():
 def test_valores_por_defecto():
     p = Palabra()
     assert (p.estable, p.hueco) == (10, 8)
+
+
+# ------------------------------------------------------------------ fin de la palabra (F5.1)
+def test_pausa_larga_tras_la_palabra_la_termina():
+    p = Palabra(estable=10, fin=60)
+    pasar(p, [('L', 12), ('O', 12), ('B', 12), ('O', 12), ('?', 59)])
+    assert not p.terminada                       # aún no: le falta un fotograma
+    pasar(p, [('?', 1)])
+    assert p.terminada and p.texto == 'LOBO'
+
+
+def test_pausas_cortas_entre_letras_no_la_terminan():
+    p = Palabra(estable=10, hueco=8, fin=60)
+    pasar(p, [('V', 12), ('?', 20), ('A', 12), ('?', 30), ('L', 12), ('?', 10), ('L', 12)])
+    assert p.texto == 'VALL' and not p.terminada
+
+
+def test_sin_ninguna_letra_no_termina():
+    p = Palabra(fin=60)
+    pasar(p, [('?', 500)])                        # nadie delante de la cámara todavía
+    assert not p.terminada and p.texto == ''
+
+
+def test_terminada_no_acepta_mas_letras():
+    p = Palabra(estable=10, fin=60)
+    pasar(p, [('O', 12), ('?', 60)])
+    assert pasar(p, [('A', 30)]) == []
+    assert p.texto == 'O' and p.terminada
+
+
+def test_fin_none_no_termina_nunca():
+    p = Palabra(estable=10, fin=None)
+    pasar(p, [('O', 12), ('?', 1000), ('A', 12)])
+    assert p.texto == 'OA' and not p.terminada

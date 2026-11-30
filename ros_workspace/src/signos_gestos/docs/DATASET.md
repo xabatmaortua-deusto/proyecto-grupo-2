@@ -78,7 +78,8 @@ En cada vídeo:
 1. Se empieza con los **brazos bajados** 1–2 s.
 2. Se hace cada letra **durante 1 s** más o menos y se pasa a la siguiente de forma natural.
 3. En una letra doble, se suelta el gesto (se abre la mano o se baja un poco) medio segundo y se repite.
-4. Al acabar, se **bajan los brazos** y se esperan 2 s: así termina la palabra en el sistema (`terminada`).
+4. Al acabar, se **bajan los brazos** y se esperan **4 s**: así termina la palabra en el sistema (`terminada`
+   llega tras 3 s sin letra, `FIN` en `comun/palabra.py`). Los vídeos de prueba del apartado 8 no lo cumplen.
 
 ---
 

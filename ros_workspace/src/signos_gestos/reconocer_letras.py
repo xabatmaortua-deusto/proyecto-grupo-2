@@ -131,7 +131,8 @@ def desde_camara(args):
         raise SystemExit(f"No se pudo abrir la cámara {args.camara}")
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-    rec, palabra = ReconocedorLetras(umbral=args.umbral), Palabra()
+    # fin=None: con la webcam se escribe texto seguido (ESPACIO, BORRAR...), sin fin de palabra
+    rec, palabra = ReconocedorLetras(umbral=args.umbral), Palabra(fin=None)
     ruta_diag = os.path.join(SALIDA, "webcam_diagnostico.csv")
     archivo_diag, escritor_diag = abrir_diagnostico(ruta_diag, args.diagnostico)
     estados, fotograma = Counter(), 0
@@ -174,7 +175,7 @@ def desde_video(ruta, args):
         print(f"No se pudo abrir {ruta}")
         return None
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
-    rec, palabra = ReconocedorLetras(umbral=args.umbral), Palabra()
+    rec, palabra = ReconocedorLetras(umbral=args.umbral), Palabra(fin=None)   # igual que antes
     nombre = os.path.splitext(os.path.basename(ruta))[0]
     ruta_diag = os.path.join(SALIDA, f"{nombre}_diagnostico.csv")
     archivo_diag, escritor_diag = abrir_diagnostico(ruta_diag, args.diagnostico)
