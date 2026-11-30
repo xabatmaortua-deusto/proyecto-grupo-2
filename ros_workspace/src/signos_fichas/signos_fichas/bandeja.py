@@ -13,7 +13,8 @@ Colocación: 4 ArUco sueltos en las esquinas de la bandeja, vistos desde la cám
     2 ---- 3
 
 Coordenadas de la bandeja (mm): origen en el centro del ArUco 0, +X hacia el ArUco 1
-y +Y hacia el ArUco 2. Pasar al marco world del robot es la calibración B3.
+y +Y hacia el ArUco 2. Para pasarlas al marco world del robot está bandeja_a_world, con dos
+datos que se miden en el laboratorio (B3): el centro del ArUco 0 en world y el ángulo 0 -> 1.
 
 Lente: si hay calibracion_camara.json (de herramientas/aruco/calibrar.py), se corrige la
 distorsión de la imagen entera con corregir_lente ANTES de detectar los ArUco. Así todo lo que
@@ -21,6 +22,7 @@ viene después (homografía, enderezar, detección de fichas) trabaja ya sin dis
 """
 
 import json
+import math
 import os
 
 import cv2
@@ -127,3 +129,32 @@ def enderezar(imagen, homografia, px_por_mm=2.0):
     escala = np.array([[px_por_mm, 0, 0], [0, px_por_mm, 0], [0, 0, 1]])
     tamano = (round(ANCHO_MM * px_por_mm), round(FONDO_MM * px_por_mm))
     return cv2.warpPerspective(imagen, escala @ homografia, tamano)
+
+
+def bandeja_a_world(x_mm, y_mm, theta, aruco_0, angulo_0_1):
+    """
+    Pasa una ficha de la bandeja (mm, theta en rad) al marco world del robot (m, rad).
+
+    aruco_0: centro del ArUco 0 en world (x, y) en metros. angulo_0_1: dirección del ArUco 0
+    al 1 en world, en rad. Las dos se miden en el laboratorio llevando la pinza a los ArUco.
+
+    La cámara mira desde arriba, pero en la imagen la Y va hacia abajo y en world (z hacia
+    arriba) la Y "de la pantalla" va hacia arriba. Por eso no es solo un giro: es una
+    reflexión. El eje X de la bandeja en world es (cos a, sin a) y el Y es (sin a, -cos a),
+    y por la reflexión theta cambia de signo: theta_world = a - theta.
+    """
+    a = angulo_0_1
+    x = aruco_0[0] + (x_mm * math.cos(a) + y_mm * math.sin(a)) / 1000
+    y = aruco_0[1] + (x_mm * math.sin(a) - y_mm * math.cos(a)) / 1000
+    return x, y, math.remainder(a - theta, 2 * math.pi)
+
+
+def colocacion_desde_aruco(centro_0, centro_1):
+    """
+    Devuelve (aruco_0, angulo_0_1) a partir de los centros de los ArUco 0 y 1 en world (m).
+
+    Son las dos medidas de B3: se lleva la pinza encima del centro de cada ArUco y se apunta
+    su posición. El centro del ArUco 2 sirve para comprobar el resultado.
+    """
+    angulo_0_1 = math.atan2(centro_1[1] - centro_0[1], centro_1[0] - centro_0[0])
+    return (centro_0[0], centro_0[1]), angulo_0_1
