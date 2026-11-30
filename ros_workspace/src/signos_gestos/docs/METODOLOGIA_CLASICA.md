@@ -137,9 +137,12 @@ manchas pequeñas de ruido no afectan a las medidas.
 - `cv2.findContours` con **`RETR_TREE`** (tema 4) devuelve todos los contornos y, en la jerarquía, de qué contorno es
   hijo cada uno.
 - La mano es el **contorno exterior más grande**; se descartan las manchas pequeñas de ruido.
-- Los **hijos** del contorno de la mano son sus agujeros. Un agujero cuenta si ocupa al menos el **2 % del área de la
-  mano** (`FRACCION_MIN_AGUJERO`); los huecos más pequeños son ruido. El 2 % es un valor inicial que se ajustará en el
-  paso 7.
+- Los **hijos** del contorno de la mano son sus agujeros. Un agujero cuenta si ocupa al menos el **5 % del área de la
+  mano** (`FRACCION_MIN_AGUJERO`); los huecos más pequeños son ruido.
+- **Ajustado con fotos reales** (fotos del 26/11, persona1–5, apartado 10.1 del cuaderno): el agujero de la O ocupa
+  entre el 6 % y el 13 % de la mano, y los huecos por sobreexposición de las demás letras casi siempre menos del 3,5 %
+  (una A llega al 8 %). El valor inicial, 2 %, convertía en O la mitad de las A. Con el 5 % se detectan las 5 O de
+  entrenamiento y los agujeros falsos en otras letras bajan de 6 a 1.
 - **Para qué sirve:** detectar la **O**, cuyo círculo índice-pulgar deja un hueco dentro de la silueta. Es la única
   de las 6 letras con agujero.
 - *Por qué `RETR_TREE` y no `RETR_CCOMP`:* las dos devuelven los agujeros, pero `RETR_TREE` es la que se vio en clase.
@@ -365,7 +368,8 @@ comprobar que siguen siendo minoría.
 - **Umbrales y valores provisionales:** siempre como constantes al principio del fichero, con un comentario que diga de
   dónde salen. Todos se revisan en el paso 7 con fotos reales. Hoy:
   - `segmentar.py`: `TAM_KERNEL = (5, 5)`, `CR_MIN = 133`, `CR_MAX = 173`, `CB_MIN = 77`, `CB_MAX = 127`.
-  - `medidas.py`: `FRACCION_MIN_AGUJERO = 0.02`, `FRACCION_MIN_PROFUNDIDAD = 0.25`, `ANGULO_MAX_HUECO = 120`.
+  - `medidas.py`: `FRACCION_MIN_AGUJERO = 0.05` (ajustado con fotos reales), `FRACCION_MIN_PROFUNDIDAD = 0.25`,
+    `ANGULO_MAX_HUECO = 120`.
   - `reconocer.py`: `UMBRAL_ALARGAMIENTO = 1.8`, `UMBRAL_ANGULO = 90`, `UMBRAL_SOLIDEZ = 0.9`.
 - **Estilo:** el paquete ROS revisa el estilo con flake8 y pep257 (líneas de 99 caracteres como máximo, salto de línea
   al final de cada fichero y docstrings en todas las funciones). Código, comentarios y mensajes en español.
