@@ -61,7 +61,7 @@ Lo único que cambia es la función `reconocer(frame_bgr)`. Por eso nos repartim
 | # | Tarea | Responsable | Revisa | Entregable |
 |---|---|---|---|---|
 | F4.1 | `entrenar.ipynb` a partir de la Práctica 3 (ResNet18): `ImageFolder` con los recortes, aumento de datos **sin volteo**, división por persona, solo la última capa y luego *fine-tuning*. Se monta ya con las 42 fotos y se entrena de verdad con los recortes. **Montado y probado con las fotos** (`herramientas/entrenar.ipynb`); falta entrenarlo con el dataset | Keltse | Xabier | Notebook + curvas + `modelo_resnet.pt` en el Drive |
-| F4.2 | `dl/reconocer.py`: recorte de la mano + red, y `?` si la probabilidad máxima es baja (D8) | Keltse | Ane | `reconocer(frame_bgr)` + test |
+| F4.2 | `dl/reconocer.py`: recorte de la mano + red, y `?` si la probabilidad máxima es baja (D8). **Hecho** y en `evaluar.py` (`--via dl`); con el modelo de las 42 fotos acierta 0/7 palabras: faltan datos | Keltse | Ane | `reconocer(frame_bgr)` + test |
 | F4.3 | Entrenar el Random Forest de MediaPipe con el dataset nuevo, como **segunda opción y referencia** | Ainhoa | Keltse | `modelo_letras.joblib` en el Drive y resultados |
 | F4.4 | (Si da tiempo) comparar con ASL Alphabet qué letras coinciden con la LSE (D1) | Xabier | Ane | Tabla ASL ↔ LSE |
 

@@ -19,6 +19,7 @@ Uso, desde la carpeta signos_gestos/ (la del package.xml):
     python -m signos_gestos.comun.evaluar --via rf --personas ane          # Random Forest
     python -m signos_gestos.comun.evaluar --via reglas --personas ane      # MediaPipe + reglas
     python -m signos_gestos.comun.evaluar --via clasico --personas ane     # vía clásica
+    python -m signos_gestos.comun.evaluar --via dl --personas ane          # vía DL (ResNet18)
     python -m signos_gestos.comun.evaluar --via rf --letras A B L O V W --carpeta otra/carpeta
     python -m signos_gestos.comun.evaluar --via rf --palabras --personas ane   # palabras (T2)
 
@@ -270,7 +271,16 @@ def crear_clasico():
     return reconocer
 
 
-VIAS = {'rf': crear_rf, 'reglas': crear_reglas, 'clasico': crear_clasico}
+def crear_dl():
+    """Vía deep learning (dl/reconocer.py): ResNet18 sobre el recorte de la mano.
+
+    Uno nuevo por vídeo, porque el detector de MediaPipe sigue la mano entre fotogramas.
+    """
+    from signos_gestos.dl.reconocer import ReconocedorDL
+    return ReconocedorDL().reconocer
+
+
+VIAS = {'rf': crear_rf, 'reglas': crear_reglas, 'clasico': crear_clasico, 'dl': crear_dl}
 
 
 def main():
