@@ -1,164 +1,125 @@
-# Reparto de tareas · Vía clásica y vía deep learning
+# Reparto de tareas · a partir del 1 de diciembre
 
-Equipo 4: **Ainhoa, Ane, Keltse y Xabi**. El contexto y el detalle técnico están en [PLAN.md](PLAN.md).
+Equipo 4: **Ainhoa, Ane, Keltse y Xabier**. El detalle técnico está en [PLAN.md](PLAN.md), el plan del dataset en
+[docs/DATASET.md](docs/DATASET.md) y la organización de la carpeta en [docs/ESTRUCTURA.md](docs/ESTRUCTURA.md).
 
-> **Esto es una propuesta.** Los nombres se pueden cambiar entre nosotros. Lo importante es que cada tarea tenga una persona responsable y un entregable claro.
+> **Esto es una propuesta.** Sustituye al reparto anterior («dos personas por vía»). Los nombres se cambian entre
+> nosotros: lo importante es que cada tarea tenga una persona responsable, alguien que la revise y un entregable claro.
 
 ---
 
-## Resumen
+## 1. Por qué cambiamos el reparto
 
-|  | Vía clásica (OpenCV) | Vía deep learning | Tarea transversal |
+Las dos vías comparten casi todo: **el mismo dataset, la misma `Palabra`, el mismo `evaluar.py` y el mismo nodo ROS**.
+Lo único que cambia es la función `reconocer(frame_bgr)`. Por eso nos repartimos por **frentes de trabajo** y no por vía:
+
+- Cada persona trabaja en **las dos vías** y entiende las dos (en la defensa nos pueden preguntar cualquiera).
+- Cada tarea tiene un **responsable** y un **revisor**, que es quien revisa su pull request y la conoce lo suficiente
+  para seguirla si hace falta. El revisor es, cuando se puede, alguien que trabaja en la otra vía.
+- Lo que bloquea a todos (el dataset) lo hacemos **todos a la vez**, en la primera semana.
+
+## 2. Dónde estamos (30/11)
+
+| | Estado |
+|---|---|
+| Común | `Palabra` y `evaluar.py` (letras y palabras) hechos y probados |
+| Vía clásica | Segmentación, medidas y reglas hechas, pero con umbrales de imágenes **sintéticas**. Con las 42 fotos reales acierta el **31 %** (la O siempre; la A y la B nunca: la máscara tiene ruido que cuenta como dedos o agujeros) |
+| Vía DL | Código de MediaPipe + Random Forest hecho, **sin entrenar**. La red (ResNet) sin empezar |
+| Dataset | Plan hecho. Hay 42 fotos (7 personas) y 7 vídeos de palabras de prueba. **Faltan las grabaciones de letras** |
+| ROS | `nodo_gestos.py` sin empezar. Nadie detecta aún el final de la palabra (`terminada`). `main` sigue en la Fase 0 |
+
+---
+
+## 3. Frentes y responsables
+
+### F1 · Dataset — todos (coordina Ainhoa)
+
+| # | Tarea | Responsable | Revisa | Entregable |
+|---|---|---|---|---|
+| F1.1 | Cerrar las decisiones previas: cómo se hace cada letra (fotos de referencia), **persona de test**, `.npz` en git o Drive | Todos (lo propone Ainhoa) | — | Apartado 9 de DATASET.md marcado |
+| F1.2 | Sesiones de grabación (letras + palabras) con una luz | **Todos**, cada uno la suya | Ainhoa | 21 grabaciones de letras y 5 palabras por persona en el Drive |
+| F1.3 | Segunda luz, a ser posible en el laboratorio con la cámara ELP | Todos | Ainhoa | Lo mismo con la otra luz |
+| F1.4 | Registro de sesiones, recortes (`extraer_recortes.py`) y fichero de la división train/val/test por persona | Ainhoa | Xabier | Registro en DATASET.md y `docs/division.md` |
+
+### F2 · Segmentación de la mano — la usan la vía clásica y la revisión de los recortes
+
+| # | Tarea | Responsable | Revisa | Entregable |
+|---|---|---|---|---|
+| F2.1 | Limpiar la máscara: apertura/cierre y quedarse con el componente conexo más grande (C2) | Xabier | Keltse | `clasico/segmentar.py` + test |
+| F2.2 | Quitar el antebrazo con `distanceTransform` (C3) | Xabier | Ane | `recortar_brazo()` + test |
+| F2.3 | Ajustar los rangos YCrCb con las fotos y los vídeos de **entrenamiento**, y revisar las máscaras a ojo (C1, C4) | Ainhoa | Xabier | Rangos comentados y lista de fallos |
+
+### F3 · Reglas de la vía clásica
+
+| # | Tarea | Responsable | Revisa | Entregable |
+|---|---|---|---|---|
+| F3.1 | Repetir las gráficas de `analisis_medidas.ipynb` con **datos reales** (fotos y vídeos de entrenamiento) | Ane | Ainhoa | Gráficas por letra para la memoria |
+| F3.2 | Ajustar los umbrales de las reglas con esas gráficas (C8) y medir con `evaluar.py` en **validación** | Ane | Keltse | Umbrales comentados en `clasico/reconocer.py` |
+
+### F4 · Vía deep learning
+
+| # | Tarea | Responsable | Revisa | Entregable |
+|---|---|---|---|---|
+| F4.1 | `entrenar.ipynb` a partir de la Práctica 3 (ResNet18): `ImageFolder` con los recortes, aumento de datos **sin volteo**, división por persona, solo la última capa y luego *fine-tuning*. Se monta ya con las 42 fotos y se entrena de verdad con los recortes | Keltse | Xabier | Notebook + curvas + `modelo.pt` en el Drive |
+| F4.2 | `dl/reconocer.py`: recorte de la mano + red, y `?` si la probabilidad máxima es baja (D8) | Keltse | Ane | `reconocer(frame_bgr)` + test |
+| F4.3 | Entrenar el Random Forest de MediaPipe con el dataset nuevo, como **segunda opción y referencia** | Ainhoa | Keltse | `modelo_letras.joblib` en el Drive y resultados |
+| F4.4 | (Si da tiempo) comparar con ASL Alphabet qué letras coinciden con la LSE (D1) | Xabier | Ane | Tabla ASL ↔ LSE |
+
+> **Decisión pendiente:** cuál es «la» vía DL de la demo. Propuesta: la **ResNet** (es lo visto en clase, Práctica 3), y
+> MediaPipe + Random Forest como referencia (T4). Hay que preguntar al profesor si MediaPipe cuenta como DL.
+
+### F5 · Integración con ROS y Robótica
+
+| # | Tarea | Responsable | Revisa | Entregable |
+|---|---|---|---|---|
+| F5.1 | **Fin de la palabra** (`terminada`): la mano fuera del cuadro un tiempo configurable (≈1 s) | Keltse | Xabier | `comun/palabra.py` + test |
+| F5.2 | `nodo_gestos.py`: cámara → `reconocer` → `Palabra` → `/signos/palabra`, con `metodo:=clasico\|dl`. Se empieza con un `reconocer` falso | Xabier | Keltse | Nodo + entrada en `setup.py` |
+| F5.3 | Launch con la cámara de manos (`usb_cam`) en `signos_bringup` y prueba en simulación con el robot | Xabier | Ainhoa | Launch probado en `sim` |
+| F5.4 | `colcon build` y `colcon test` limpios (flake8 de ROS) y **pull request de `grupo-4-gestos` a `main`** | Ainhoa | Ane | PR revisado por alguien de cada parte |
+| F5.5 | Ordenar la carpeta según ESTRUCTURA.md (`letras_comun.py` → `dl/mano.py`, scripts a `herramientas/`, `PLAN.md` y este fichero a `docs/`) | Ainhoa | Keltse | Con `git mv` |
+
+### F6 · Evaluación y memoria
+
+| # | Tarea | Responsable | Revisa | Entregable |
+|---|---|---|---|---|
+| F6.1 | Evaluación final con el **conjunto de test** (una sola vez): acierto por letra, matriz de confusión, % de `?` y palabras, para las dos vías + MediaPipe (T1–T4) | Keltse | Ane | Tablas y matrices en `docs/figuras/` |
+| F6.2 | Robustez por persona y por luz (T3) | Keltse | Ainhoa | Tabla y gráfica |
+| F6.3 | Memoria: metodología, decisiones, LSE ↔ ASL y limitaciones. **Cada uno escribe el apartado de sus tareas**; Ane lo une | Ane (todos escriben) | Xabier | Memoria |
+
+---
+
+## 4. Calendario
+
+Las fechas son orientativas: hay que ajustarlas a la fecha del examen.
+
+| Semana | Objetivo | Tareas |
+|---|---|---|
+| **1** · 1–7 dic | **Tener datos** y desbloquear todo lo demás | F1.1, F1.2 (todos) · F2.1, F2.2 con las fotos · F4.1 montado con las fotos · F5.1 · F5.2 con `reconocer` falso · F5.5 |
+| **2** · 8–14 dic | **Las dos vías funcionan con datos reales** | F1.3, F1.4 · F2.3 · F3.1, F3.2 · F4.1 entrenado, F4.2, F4.3 · F5.3, F5.4 |
+| **3** · 15–21 dic | **Evaluación y laboratorio** | F6.1, F6.2 · prueba en el laboratorio con la cámara ELP y el robot · F6.3 |
+| **4** · hasta el examen | **Ensayar la demo** | Ensayos completos (palabra → robot) · arreglar fallos · extras solo si todo lo anterior funciona (más letras, F4.4) |
+
+**Hitos** (si no se cumplen, se habla antes de seguir):
+- Fin de la semana 1: dataset con una luz en el Drive; el nodo publica palabras en simulación.
+- Fin de la semana 2: las dos vías reconocen letras en directo con la webcam; el PR a `main` está aprobado.
+- Fin de la semana 3: resultados con el conjunto de test y una palabra formada con el robot real.
+
+## 5. Carga por persona (visión)
+
+| | Semana 1 | Semana 2 | Semana 3 |
 |---|---|---|---|
-| **Ainhoa** | Segmentación de la mano | — | Organizar el dataset propio |
-| **Ane** | Medidas geométricas y reglas | — | Memoria y documentación |
-| **Xabi** | — | Datos para la red (públicos + propios) | Integración con Robótica |
-| **Keltse** | — | Entrenamiento del modelo | Evaluación común y comparación |
+| **Ainhoa** | Coordinar grabación · ordenar carpeta | Rangos YCrCb · recortes y división · Random Forest · PR a `main` | Robustez (revisión) · memoria |
+| **Ane** | Grabar · gráficas con las fotos | Umbrales de las reglas | Memoria (unir) · revisar evaluación |
+| **Keltse** | Grabar · fin de palabra · notebook de la red | Entrenar la red · `dl/reconocer.py` | Evaluación final y robustez |
+| **Xabier** | Grabar · limpiar máscara y quitar el brazo · nodo | Launch y simulación | Laboratorio · memoria (revisión) |
 
-Hay **dos personas por vía** para que cada una pueda avanzar por su cuenta. Además, cada persona tiene una **tarea transversal** que une las dos vías.
+Robótica la hacemos **los 8**: este reparto es solo la parte de visión de gestos. El tiempo que cada uno dedica a
+Robótica se reparte con el Equipo 9 y no debería dejar ninguna tarea de las semanas 1–2 sin responsable.
 
----
+## 6. Normas
 
-## 0. Lo que hacemos todos al principio
-
-### 0.1 Acordar una interfaz común
-
-Las dos vías tienen que ofrecer **la misma función**, para que la construcción de palabras y la evaluación sirvan para las dos sin cambiar nada:
-
-```python
-def reconocer(frame_bgr) -> str:
-    """Recibe un fotograma de OpenCV (BGR) y devuelve 'A', 'B', 'L', 'O', 'V', 'W' o '?'."""
-```
-
-- Vía clásica: `clasico/reconocer.py`
-- Vía deep learning: `deep/reconocer.py`
-- Construcción de la palabra: la clase `Palabra` del módulo común `signos_gestos/comun/palabra.py` (antes en `prueba_mediapipe_letras.py`).
-
-### 0.2 Grabar el dataset propio (todos, lo coordina Ainhoa)
-
-- **Cada persona** graba **un vídeo de 5 a 10 s por letra** (A, B, L, O, V, W) con la cámara fija, fondo liso y manga larga oscura.
-- Se graba **con dos iluminaciones**, por ejemplo luz de día y luz artificial.
-- Cada persona graba también **3 palabras**: LOBO, BOLA y OLA.
-- En total salen 4 personas × 6 letras × 2 luces = **48 vídeos de letras** y 12 de palabras.
-- Antes de grabar, **confirmamos juntos cómo se hace cada letra** en LSE, para que todos la hagamos igual.
-
----
-
-## 1. Vía clásica (OpenCV, sin modelos entrenados) · Ainhoa y Ane
-
-### Ainhoa · Segmentación de la mano
-
-| # | Tarea | Entregable |
-|---|---|---|
-| C1 | Segmentar la piel en **YCrCb** y en **HSV**, ajustando los rangos a nuestras grabaciones | `clasico/segmentar.py` con la función `mascara_mano(frame) -> mascara` |
-| C2 | Limpiar la máscara: apertura y cierre morfológicos y el componente conexo más grande | Igual que C1 |
-| C3 | **Quitar el antebrazo**: centro de la palma con `distanceTransform` y corte a ~1,5·*r* | Función `recortar_brazo(mascara) -> mascara, centro, radio` |
-| C4 | Revisar las máscaras **a ojo** en todos los vídeos y anotar en cuáles falla (luz, ropa...) | Carpeta `resultados_clasico/mascaras/` y una lista de fallos |
-
-### Ane · Medidas geométricas y reglas
-
-Puede empezar con máscaras hechas a mano, o con las primeras de Ainhoa, sin esperar a que C1-C4 estén terminadas.
-
-| # | Tarea | Entregable |
-|---|---|---|
-| C5 | Contorno con `RETR_CCOMP` y cálculo de las medidas: **nº de dedos** (defectos de convexidad), **agujero** (O), **solidez**, **alargamiento** y **ángulo entre dedos** | `clasico/medidas.py` con `medidas(mascara) -> dict` |
-| C6 | Calcular las medidas en todo el dataset y hacer **gráficas por letra** para ver qué medida separa qué letras | Notebook `clasico/analisis_medidas.ipynb` |
-| C7 | Escribir las **reglas** (árbol de decisión) eligiendo los umbrales a partir de las gráficas. Si no hay una letra clara, devolver `?`. | `clasico/reconocer.py` con `reconocer(frame)` |
-| C8 | Ajustar con los vídeos de **entrenamiento**, nunca con los de test | Umbrales finales comentados en el código |
-
----
-
-## 2. Vía deep learning (transfer learning) · Xabi y Keltse
-
-### Xabi · Datos para la red
-
-| # | Tarea | Entregable |
-|---|---|---|
-| D1 | Revisar **ASL Alphabet** y **Sign Language MNIST** y comparar **letra a letra con la LSE**. Por ejemplo, nuestra O es la F de la ASL. Decidir qué letras se pueden aprovechar. | Tabla de correspondencia ASL ↔ LSE en este repositorio |
-| D2 | Extraer fotogramas de nuestros vídeos a `datos/<letra>/` (unos 5 por segundo, para que no salgan casi iguales) | Script `deep/extraer_fotogramas.py` |
-| D3 | **Recortar la mano** en cada imagen, para que la red no aprenda el fondo ni la ropa. Puede usarse la segmentación de Ainhoa (C1-C3) o MediaPipe, si el profesor lo permite. | Carpeta `datos_recortados/<letra>/` |
-| D4 | Dividir en train, validación y test **por persona** (por ejemplo, una persona solo para test), para que la evaluación sea honesta | Fichero con la división, compartido con Keltse |
-
-### Keltse · Entrenamiento del modelo
-
-| # | Tarea | Entregable |
-|---|---|---|
-| D5 | Adaptar el notebook de la **práctica 3** (`ImageFolder` + red preentrenada, por ejemplo ResNet18 o MobileNet) a nuestras 6 letras | `deep/entrenar.ipynb` |
-| D6 | **Aumento de datos**: rotaciones pequeñas, cambios de brillo y contraste y recortes. **No usar volteo horizontal**, porque cambia la mano. | Transformaciones en el notebook |
-| D7 | Entrenar primero solo la última capa y luego hacer *fine-tuning*. Guardar el mejor modelo según validación. | `deep/modelo.pt` y gráficas de pérdida y acierto |
-| D8 | Rechazar las predicciones inseguras: si la probabilidad máxima es menor que un umbral, devolver `?` | `deep/reconocer.py` con `reconocer(frame)` |
-| D9 | Si da tiempo, **ampliar a más letras** (hasta las 24 estáticas), como dice el hito | Nueva versión del modelo |
-
-**Nota:** el portátil no tiene una GPU compatible, así que se entrena en CPU, con pocas épocas e imágenes de 224 px, o en **Google Colab** con GPU.
-
----
-
-## 3. Tareas transversales
-
-### Keltse · Evaluación común y comparación
-
-| # | Tarea | Entregable |
-|---|---|---|
-| T1 | Script que, dada una función `reconocer`, la pasa por el **conjunto de test** y calcula el acierto por letra, la **matriz de confusión** y el porcentaje de `?` | `comun/evaluar.py` |
-| T2 | Evaluar **palabras completas** con los vídeos de palabras, usando `Palabra` | Tabla: palabra real, palabra reconocida y si es correcta |
-| T3 | **Robustez**: comparar resultados por persona y por iluminación | Tabla y gráficas para la memoria |
-| T4 | Pasar también MediaPipe por la misma evaluación, como **referencia** | Fila extra en la comparación |
-
-### Xabi · Integración con Robótica
-
-| # | Tarea | Entregable |
-|---|---|---|
-| T5 | Acordar con el equipo de Robótica **cómo y cuándo se envía la palabra**: formato (texto), medio (fichero, socket, ROS...) y cómo se detecta el final de la palabra (por ejemplo, mano fuera de cuadro 1 s) | Documento corto con el protocolo |
-| T6 | Programa de demostración: cámara en directo → `reconocer` → `Palabra` → envío al robot | `demo.py` |
-| T7 | Pruebas integradas con palabras cortas | Vídeo de la demo |
-
-### Ane · Memoria y documentación
-
-| # | Tarea | Entregable |
-|---|---|---|
-| T8 | Ir redactando la memoria a medida que cada parte avanza: metodología, decisiones y problemas encontrados | Borrador compartido |
-| T9 | Recoger figuras: máscaras, gráficas de medidas, curvas de entrenamiento y matrices de confusión | Carpeta `figuras/` |
-| T10 | Explicar las diferencias **LSE ↔ ASL** y las limitaciones (fondo uniforme, gestos estáticos...) | Apartado de la memoria |
-
-### Ainhoa · Organización del dataset
-
-| # | Tarea | Entregable |
-|---|---|---|
-| T11 | Guion de grabación (qué grabar, cómo nombrar los ficheros, condiciones) y comprobar que están todos los vídeos | `datos/LEEME.md` y tabla de vídeos |
-| T12 | Estructura de carpetas común para las dos vías | Carpetas creadas en el repositorio |
-
----
-
-## 4. Orden y dependencias
-
-```
-Fase 1  ─ Todos: interfaz común (0.1) + guion y grabación del dataset (0.2, T11-T12)
-            │
-Fase 2  ─┬─ Ainhoa: segmentación (C1-C4)      ─┐
-         ├─ Ane: medidas y gráficas (C5-C6)    ─┤  en paralelo
-         ├─ Xabi: datos y recorte (D1-D4)      ─┤
-         └─ Keltse: evaluar.py (T1) y          ─┘
-            notebook de entrenamiento (D5-D6)
-            │
-Fase 3  ─┬─ Ane: reglas (C7-C8)
-         ├─ Keltse: entrenamiento (D7-D8)
-         └─ Xabi: protocolo con Robótica (T5)
-            │
-Fase 4  ─── Keltse: evaluación y comparación (T2-T4)
-            Xabi: demo e integración (T6-T7)
-            Ane: memoria (T8-T10), con aportaciones de todos
-```
-
-**Dependencias clave:**
-- Sin el **dataset (0.2)** no se puede ajustar ni entrenar nada. Es lo primero.
-- **D3** (recortar la mano) puede reutilizar la segmentación de Ainhoa: Xabi y Ainhoa deben coordinarse.
-- **T1** (evaluar) solo necesita la interfaz `reconocer`, así que puede hacerse pronto con el reconocedor de MediaPipe que ya existe.
-
----
-
-## 5. Normas del equipo
-
-- **Un único entorno:** `.venvVision`. Si alguien instala un paquete, lo apunta en `requirements.txt`.
-- **El conjunto de test no se toca** hasta la evaluación final, ni para ajustar umbrales ni para elegir el modelo.
-- Cada script se ejecuta desde la carpeta `Proyecto/` y guarda sus resultados en su propia carpeta `resultados_*`.
-- Lo de cada uno, en una **rama de git propia**, y se junta en `main` cuando funciona.
+- **Un pull request por tarea**, en una rama `gestos/<tarea>`, revisado por quien pone la columna «Revisa».
+- Toda lógica nueva lleva **su test** (`python -m pytest test/...`).
+- El **conjunto de test no se toca** hasta F6.1: ni para ajustar umbrales ni para elegir el modelo.
+- Datos, vídeos y modelos van **solo al Drive**, nunca a git.
+- Una **reunión de 15 minutos** después de cada clase: qué he hecho, qué voy a hacer y qué me bloquea.

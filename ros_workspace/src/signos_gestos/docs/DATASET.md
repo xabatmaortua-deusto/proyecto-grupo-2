@@ -5,8 +5,7 @@ Equipo 4 (gestos): Ainhoa, Ane, Keltse y Xabier.
 Qué tenemos que grabar, cómo y dónde se guarda, para que **una sola tanda de grabaciones sirva a las dos vías**
 (clásica y deep learning) y a la evaluación común (`comun/evaluar.py`).
 
-> Es una propuesta de Keltse a partir de las tareas 0.2, T11 y T12 de [REPARTO_TAREAS.md](../REPARTO_TAREAS.md),
-> que coordina Ainhoa. Antes de grabar, la revisamos juntos y se cambia aquí lo que haga falta.
+> Es el frente F1 de [REPARTO_TAREAS.md](../REPARTO_TAREAS.md): graban todos y coordina Ainhoa. Antes de grabar, la revisamos juntos y se cambia aquí lo que haga falta.
 
 ---
 
@@ -28,7 +27,7 @@ Con esto salen, por letra, unas 24 grabaciones, unos **1 200 recortes** para la 
 1. **Acordar cómo se hace cada letra en LSE** (A, B, L, O, V, W). Se hace una **foto de referencia** de cada una y se guarda
    en `docs/figuras/letras/`, para que los cuatro la hagamos igual. Nuestra O es la de la LSE (tres dedos arriba y círculo
    índice-pulgar), no la de la ASL.
-2. **Decidir qué persona es el conjunto de test** (tarea D4, de Xabier). Propuesta: **una persona entera** (sus dos luces),
+2. **Decidir qué persona es el conjunto de test** (F1.1, todos). Propuesta: **una persona entera** (sus dos luces),
    y las otras tres para entrenar y validar. Se decide **antes** de grabar y no se cambia: sus vídeos no se miran para
    ajustar umbrales ni para elegir el modelo.
 3. **La cámara.** Lo ideal es grabar con la **cámara ELP de la demo**. Si todavía no la tenemos, la webcam del portátil,
@@ -173,7 +172,7 @@ Los originales están en el portátil de Keltse. Hay que subirlos al Drive, a `d
 ## 9. Decisiones pendientes
 
 - [ ] Cómo se hace cada letra en LSE: fotos de referencia en `docs/figuras/letras/` (todos).
-- [ ] Qué persona es el conjunto de test (Xabier, D4).
+- [ ] Qué persona es el conjunto de test (F1.1, todos).
 - [ ] Si `dataset_letras/*.npz` va en git o en el Drive (todo el grupo, ver `ESTRUCTURA.md`).
 - [ ] Si tenemos ya la cámara ELP y cuándo se puede grabar en el laboratorio.
 - [ ] Quién sale en los vídeos de prueba del apartado 8.

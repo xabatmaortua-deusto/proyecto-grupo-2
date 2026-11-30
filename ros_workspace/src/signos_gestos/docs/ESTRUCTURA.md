@@ -38,16 +38,18 @@ signos_gestos/
 │   │   ├── segmentar.py         # Máscara de la mano y recorte del antebrazo
 │   │   ├── medidas.py           # Medidas geométricas de la máscara
 │   │   └── reconocer.py         # Reglas → reconocer(frame_bgr)
-│   ├── dl/                      # Vía deep learning: MediaPipe + clasificador
+│   ├── dl/                      # Vía deep learning
 │   │   ├── __init__.py
+│   │   ├── reconocer.py         # ResNet18 sobre el recorte de la mano → reconocer(frame_bgr) (la de la demo)
 │   │   ├── mano.py              # Detector de MediaPipe y características (hoy letras_comun.py)
-│   │   └── reconocer.py         # ReconocedorLetras → reconocer(frame_bgr)
+│   │   └── reconocer_rf.py      # MediaPipe + Random Forest (hoy reconocer_letras.py): referencia
 │   └── nodo_gestos.py           # Nodo ROS: cámara → reconocer (clasico|dl) → Palabra → /signos/palabra
 │
 ├── herramientas/                # Scripts que se ejecutan a mano, fuera de ROS
 │   ├── grabar_letras.py         # Grabar ejemplos de cada letra
 │   ├── importar_palabra.py      # Meter vídeos de palabras (móvil, cámara de Windows) en datos/palabras/
-│   ├── entrenar_letras.py       # Entrenar el clasificador de la vía DL
+│   ├── entrenar.ipynb           # Entrenar la ResNet18 de la vía DL con los recortes
+│   ├── entrenar_letras.py       # Entrenar el Random Forest de MediaPipe (referencia)
 │   ├── analisis_medidas.ipynb   # Gráficas de medidas por letra para elegir umbrales (vía clásica)
 │   └── pruebas/                 # Pruebas iniciales que queremos conservar (prueba_mediapipe_letras.py, Práctica 5)
 │
@@ -89,19 +91,25 @@ from signos_gestos.comun.palabra import Palabra
 
 | Hoy (después de integrar TrabajoVision) | En la entrega | Responsable | Estado |
 |---|---|---|---|
-| `PLAN.md`, `REPARTO_TAREAS.md` | `docs/` | — | Mover |
-| Clase `Palabra` dentro de `prueba_mediapipe_letras.py` | `signos_gestos/comun/palabra.py` | Keltse (autora) | Hecho. Así la vía clásica no depende de MediaPipe |
-| — | `signos_gestos/comun/evaluar.py` | Keltse (T1, T2) | Hecho (falta el dataset de test) |
-| — | `signos_gestos/clasico/segmentar.py` | Ainhoa (C1-C4) | Por hacer |
-| — | `signos_gestos/clasico/medidas.py` | Ane (C5) | Por hacer |
-| — | `signos_gestos/clasico/reconocer.py` | Ane (C7-C8) | Por hacer |
-| `letras_comun.py` | `signos_gestos/dl/mano.py` | Ainhoa | Mover y renombrar: pese al nombre, solo lo usa la vía DL |
-| `reconocer_letras.py` (clase `ReconocedorLetras`) | `signos_gestos/dl/reconocer.py` | Ainhoa | Mover. La parte de webcam/vídeo puede quedarse como herramienta |
-| `grabar_letras.py`, `entrenar_letras.py` | `herramientas/` | Ainhoa | Mover |
-| — | `herramientas/analisis_medidas.ipynb` | Ane (C6) | Por hacer |
+Las tareas (F1.1, F2.1…) son las del reparto de [REPARTO_TAREAS.md](../REPARTO_TAREAS.md), del 1 de diciembre.
+
+| Hoy | En la entrega | Responsable | Estado |
+|---|---|---|---|
+| `PLAN.md`, `REPARTO_TAREAS.md` | `docs/` | Ainhoa (F5.5) | Mover |
+| Clase `Palabra` dentro de `prueba_mediapipe_letras.py` | `signos_gestos/comun/palabra.py` | Keltse | Hecho. Falta el fin de palabra (F5.1) |
+| — | `signos_gestos/comun/evaluar.py` | Keltse | Hecho (falta el dataset de test) |
+| — | `signos_gestos/clasico/segmentar.py` | Xabier (F2.1, F2.2), Ainhoa (F2.3) | Primera versión. Falta limpiar la máscara y quitar el brazo |
+| — | `signos_gestos/clasico/medidas.py` | Ane | Hecho |
+| — | `signos_gestos/clasico/reconocer.py` | Ane (F3.2) | Primera versión con umbrales sintéticos. Falta ajustarlos con datos reales |
+| — | `herramientas/analisis_medidas.ipynb` | Ane (F3.1) | Hecho con imágenes sintéticas. Falta con datos reales |
+| — | `herramientas/entrenar.ipynb` (ResNet18) | Keltse (F4.1) | Por hacer |
+| — | `signos_gestos/dl/reconocer.py` (ResNet: la vía DL de la demo) | Keltse (F4.2) | Por hacer |
+| `letras_comun.py` | `signos_gestos/dl/mano.py` | Ainhoa (F5.5) | Mover y renombrar: pese al nombre, solo lo usa MediaPipe + Random Forest |
+| `reconocer_letras.py` (clase `ReconocedorLetras`) | `signos_gestos/dl/reconocer_rf.py` | Ainhoa (F5.5) | Mover. Es la referencia MediaPipe + Random Forest (F4.3). La parte de webcam/vídeo puede quedarse como herramienta |
+| `grabar_letras.py`, `entrenar_letras.py`, `extraer_recortes.py` | `herramientas/` | Ainhoa (F5.5) | Mover |
 | `prueba_mediapipe_letras.py`, `Practica5_reto_mediapipe.ipynb` | `herramientas/pruebas/` | Keltse | Hecho |
-| — | `signos_gestos/nodo_gestos.py` | Xabier (T5-T6, A5) | Por hacer |
-| `requirements.txt` | Se junta con el `requirements.txt` de la raíz del repo | Quien haga la Fase 0 | Por hacer |
+| — | `signos_gestos/nodo_gestos.py` | Xabier (F5.2) | Por hacer |
+| `requirements.txt` | Se junta con el `requirements.txt` de la raíz del repo | Ainhoa (F5.4) | Por hacer |
 
 **Al mover archivos, usad `git mv`**, nunca copiar y borrar: así se conserva el historial de quién escribió cada línea.
 
