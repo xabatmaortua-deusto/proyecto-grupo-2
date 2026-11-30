@@ -186,6 +186,54 @@ entrenaron YOLO y la CNN, y lanzar el nodo y ver `/signos/fichas` con `ros2 topi
 - Fotos, vídeos y pesos de modelos en Drive, nunca en git.
 - Código, comentarios y commits en español.
 
+## Integración con robótica
+
+Estado a 30-11: `main` solo tiene la Fase 0 a medias (paquetes y `.msg`). En `robot-escena-simulacion` están la
+escena de MoveIt (C1) y una prueba de coger/dejar en `pruebas/` (C2, aún fuera del paquete). Esta rama
+(`grupo-9-fichas`) sale de antes de la Fase 0: **hay que hacer `git merge main`** antes de escribir el nodo, o no
+tendrá `Ficha.msg` ni `FichaArray.msg`.
+
+### Lo que hay que resolver primero
+
+1. **Tamaño de la bandeja.** Los ArUco están a unos 445 × 250 mm, y el robot solo llega cómodo hasta ~40 cm de su
+   base (en `mesa.yaml` la bandeja es provisional, de 18 cm). Decidir dónde va la bandeja y comprobar que todas las
+   fichas quedan al alcance. Si no, limitar la zona donde se ponen las fichas.
+2. **Bandeja → `world`.** La imagen tiene la Y hacia abajo: pasar de la bandeja a `world` es una **reflexión**
+   (el signo de `theta` cambia), no solo un giro. Acordar qué se guarda en `mesa.yaml` (p. ej. el centro del ArUco 0
+   en `world` y el ángulo del 0 al 1) y hacer una función pura con test.
+3. **Fichas sin raya.** El contrato no cambia (`theta` apunta a la parte de arriba de la letra), pero hay que corregir
+   el texto de `CLAUDE.md`. Para el robot, un `giro` mal reconocido deja la ficha boca abajo: medirlo aparte en la
+   evaluación. Medir también la ficha real (lado y alto), que cambia la altura de agarre.
+4. **El robot tapa la cámara.** `home` tiene que quedar fuera de la imagen; se fija con la cámara ya en su sitio.
+5. **Fichas en MoveIt.** El orquestador no mete todas las detecciones como obstáculos: crea una caja solo para la
+   ficha que coge y la adjunta a la pinza al cerrar (como en la prueba). Al soltarla queda en la escena.
+
+### Siguientes pasos
+
+1. **Terminar la Fase 0 en `main`**: PR de `robot-escena-simulacion` (sin `ros_workspace/core.5853`), nodo falso de
+   fichas (publica `fichas.simulacion` de `mesa.yaml`), nodo falso de gestos (palabra por teclado) y launch de simulación.
+2. **Transformación bandeja → `world`**: campos en `mesa.yaml` y función con tests (reflexión incluida).
+3. **C2 en el paquete**: `coger(ficha)` y `dejar(hueco)` en `signos_robot`, a partir de `pruebas/prueba_coger_soltar.py`.
+4. **Orquestador (C3) y sus tests (C4)**, en simulación con los nodos falsos.
+5. **Nodo `signos_fichas` (B7)** sobre la cadena de visión, con `metodo` y salida en `world`.
+6. **Laboratorio**: B3 (ArUco respecto a la base, comprobado llevando la pinza encima de cada esquina), `home` fuera
+   de la cámara, cámara USB en el contenedor (D2), lectura del estado de la pinza y el segfault del driver al lanzar
+   `robot_205`.
+7. **Integración (Fase 2)**: fichas reales con gestos falsos; medir el error en mm y en grados con el robot.
+
+Los pasos 1 y 2 van primero; del 3 al 5 se pueden hacer a la vez.
+
+### Reparto posible (orientativo)
+
+| Quién | Qué |
+|---|---|
+| Mikel + 1 de robótica | Paso 2 y B3: transformación a `world`, medidas en el laboratorio y comprobación con la pinza |
+| Mikel o Markel | Paso 5: nodo `signos_fichas` |
+| Xabat | Paso 3: C2 en el paquete; y que el `giro` sea fiable, medido aparte |
+| Garai | Paso 1: nodos falsos y launch; revisar el PR de la escena |
+| Alguien del Equipo 4 | Paso 4: orquestador y tests |
+| Markel | Evaluación conjunta: error con el robot real y % de fichas bien colocadas |
+
 ## Pendiente
 
 - Calibrar la cámara y medir los ArUco (`ANCHO_MM`, `FONDO_MM` en `bandeja.py`; ahora 300 × 250 mm provisionales).
