@@ -10,6 +10,8 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name + '/config', ['config/mesa.yaml']),
+        ('share/' + package_name + '/launch', ['launch/simulacion.launch.py']),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -24,6 +26,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'fichas_falsas = signos_bringup.fichas_falsas:main',
+            'gestos_falsos = signos_bringup.gestos_falsos:main',
         ],
     },
 )

@@ -212,6 +212,8 @@ tendrá `Ficha.msg` ni `FichaArray.msg`.
 
 1. **Terminar la Fase 0 en `main`**: PR de `robot-escena-simulacion` (sin `ros_workspace/core.5853`), nodo falso de
    fichas (publica `fichas.simulacion` de `mesa.yaml`), nodo falso de gestos (palabra por teclado) y launch de simulación.
+   *30-11: nodos falsos y launch hechos (Garai, rama `bringup/nodos-falsos`, ver [`SIMULACION.md`](SIMULACION.md)).
+   Falta la PR de la escena, y entonces añadir la escena al launch.*
 2. **Transformación bandeja → `world`**: campos en `mesa.yaml` y función con tests (reflexión incluida).
 3. **C2 en el paquete**: `coger(ficha)` y `dejar(hueco)` en `signos_robot`, a partir de `pruebas/prueba_coger_soltar.py`.
 4. **Orquestador (C3) y sus tests (C4)**, en simulación con los nodos falsos.
