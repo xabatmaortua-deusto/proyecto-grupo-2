@@ -4,7 +4,7 @@ Reconocimiento de letras del alfabeto dactilológico (LSE) **solo con OpenCV, si
 Este documento explica qué pasos sigue la vía clásica, cuáles están hechos y por qué se ha elegido cada técnica,
 para que quien retome el trabajo sepa por dónde seguir.
 
-Estado a 26/11/2026. Actualizad las marcas de estado cada vez que se termine un paso.
+Estado a 30/11/2026. Actualizad las marcas de estado cada vez que se termine un paso.
 
 | Marca | Significado |
 |---|---|
@@ -118,15 +118,37 @@ píxeles sueltos. Después, quedarse con la mancha más grande: esto **lo hace `
 manchas pequeñas de ruido no afectan a las medidas.
 - La limpieza con morfología (apertura y cierre, `cv2.morphologyEx`) **no se vio en clase**. Solo se debería añadir si
   el dataset muestra que hace falta (por ejemplo, agujeros falsos dentro de la mano), y justificándolo.
+- **Probado y descartado: suavizar la máscara** (`cv2.GaussianBlur` sobre la máscara y volver a umbralizar, con
+  técnicas de clase) para unir rayas entre dedos y rellenar huecos pequeños. Con las fotos del 26/11 (entrenamiento,
+  persona1–5) y 6 tamaños de filtro distintos (del 0,5 % al 4 % del lado menor de la imagen), los aciertos pasan como
+  mucho de 12 a 13 de 30. Al dibujar los huecos falsos se vio que no venían de rayas finas entre los dedos, sino de la
+  muñeca y de mordiscos en el borde por sobreexposición, que el suavizado no cierra. No se añade.
 
 **1c. Quitar el antebrazo.** Si el antebrazo entra en la máscara, el alargamiento y el número de dedos salen mal.
-**Decisión actual: opción 1 (manga larga oscura).** Si con las fotos reales no basta, se pasa a la 2 o la 3. Opciones:
+**Decisión actual: opción 1 (manga larga oscura).** La opción 3 se probó con fotos reales y se descartó (ver abajo).
+Opciones:
 1. **Por las condiciones de captura** (recomendada primero): con manga larga oscura el antebrazo no tiene color de
    piel y el umbral no lo coge. No añade ninguna técnica.
 2. **Recorte geométrico con técnicas de clase:** por ejemplo, con el círculo mínimo (`cv2.minEnclosingCircle`) o el
    rectángulo mínimo (`cv2.minAreaRect`, tema 4) de la mano, cortar lo que quede por debajo de la muñeca.
 3. **Transformada de distancia** (`cv2.distanceTransform`, **no vista en clase**): su máximo está en el centro de la
    palma y da el radio de la palma; se corta a ~1,5 radios. Es la solución más robusta, pero habría que justificarla.
+
+**Prueba de la opción 3 con las fotos del 26/11 (entrenamiento, persona1–5): descartada.**
+- Cómo se probó:
+  1. Del contorno más grande de la máscara se calcula `cv2.distanceTransform`; su máximo da el centro y el radio de
+     la palma.
+  2. Se quita lo que queda fuera de un círculo de N radios alrededor de la palma, pero **solo los trozos que tocan el
+     borde de la imagen** (el antebrazo entra desde fuera del encuadre). Si se quitara todo lo de fuera del círculo,
+     se perderían también los dedos juntos de la B.
+  3. Se probó con N = 1,5; 2; 2,5 y 3.
+- Resultado: el recorte quita bien el antebrazo (por ejemplo, en la B de persona4 desaparece el hueco falso de la
+  muñeca), pero los aciertos apenas cambian: de 12 a 12–13 de 30 con los umbrales iniciales, y de 17 a 18 de 30 con
+  `FRACCION_MIN_PROFUNDIDAD = 0.4` (paso 5). Las fotos que deja de fallar por el antebrazo siguen fallando por otros
+  motivos.
+- Decisión: **no se añade**. Sería una segunda técnica no vista en clase para ganar una foto de 30, una diferencia que
+  con tan pocas imágenes puede ser casualidad. Si en el dataset grande aparecen muchos antebrazos al descubierto, se
+  puede recuperar con el procedimiento de arriba.
 
 - *Alternativa vista en clase descartada de momento:* **GrabCut** (tema 5) separa primer plano y fondo muy bien, pero
   necesita un rectángulo inicial y es lento para vídeo en directo. Podría servir para generar máscaras de referencia
@@ -175,8 +197,12 @@ manchas pequeñas de ruido no afectan a las medidas.
   «defectos»: los tramos donde el contorno se separa de la envolvente. Cada uno trae sus dos extremos (cerca de las
   puntas de los dedos), su punto más profundo (la base del hueco) y su profundidad.
 - Un defecto es un **hueco entre dos dedos** si:
-  - es **profundo**: su profundidad es al menos el 25 % del radio del círculo mínimo que encierra la mano
-    (`FRACCION_MIN_PROFUNDIDAD`; el radio se calcula con `cv2.minEnclosingCircle`, tema 4, sin técnicas nuevas);
+  - es **profundo**: su profundidad es al menos el 40 % del radio del círculo mínimo que encierra la mano
+    (`FRACCION_MIN_PROFUNDIDAD`; el radio se calcula con `cv2.minEnclosingCircle`, tema 4, sin técnicas nuevas).
+    **Ajustado con fotos reales** (fotos del 26/11, persona1–5, apartado 10.2 del cuaderno): los huecos reales de la
+    V y la W tienen profundidad mayor de 0,7, y la mayoría de los huecos falsos de la A y la B (muñeca, nudillos
+    sobreexpuestos) quedan entre 0,25 y 0,5. Con el valor inicial (0,25) se acertaban 12 de 30 fotos; con 0,4, 17.
+    Se probaron también 0,3; 0,35 y 0,5, y ángulos máximos de 90° a 120°: ninguna combinación mejoraba a 0,4 con 120°;
   - y es **estrecho**: el ángulo en la base, entre los dos extremos, es menor de 120° (`ANGULO_MAX_HUECO`). Los
     huecos anchos son los lados de la palma, no huecos entre dedos.
 - **Dedos = huecos + 1** si hay al menos un hueco; **0** si no hay ninguno (A, B).
@@ -340,7 +366,8 @@ Lee los vídeos de `datos/videos/<LETRA>/` y `datos/palabras/<PALABRA>/`. `--per
 | `classification_report`, matriz de confusión | 9 | Sí (Práctica 3) | Evaluación |
 | **`cv2.convexityDefects`** | 5 | **No** | Contar dedos. Justificado en el paso 5 |
 | *`cv2.morphologyEx`* | *1, solo si hace falta* | *No* | *Limpiar la máscara. Pendiente de decidir* |
-| *`cv2.distanceTransform`* | *1c, solo si hace falta* | *No* | *Quitar el antebrazo. Pendiente de decidir* |
+| *`cv2.distanceTransform`* | *1c* | *No* | *Quitar el antebrazo. **Probado y descartado** (apartado 1c)* |
+| *`cv2.GaussianBlur` sobre la máscara* | *1b* | *Sí (tema 4)* | *Unir rayas entre dedos. **Probado y descartado** (apartado 1b)* |
 | *GrabCut* | *1, como referencia* | *Sí (tema 5)* | *Máscaras de referencia. Descartado para tiempo real* |
 
 Ahora mismo hay **una sola técnica no vista en clase** en el reconocimiento (`convexityDefects`), frente a más de diez
@@ -368,7 +395,7 @@ comprobar que siguen siendo minoría.
 - **Umbrales y valores provisionales:** siempre como constantes al principio del fichero, con un comentario que diga de
   dónde salen. Todos se revisan en el paso 7 con fotos reales. Hoy:
   - `segmentar.py`: `TAM_KERNEL = (5, 5)`, `CR_MIN = 133`, `CR_MAX = 173`, `CB_MIN = 77`, `CB_MAX = 127`.
-  - `medidas.py`: `FRACCION_MIN_AGUJERO = 0.05` (ajustado con fotos reales), `FRACCION_MIN_PROFUNDIDAD = 0.25`,
+  - `medidas.py`: `FRACCION_MIN_AGUJERO = 0.05` y `FRACCION_MIN_PROFUNDIDAD = 0.4` (ajustados con fotos reales),
     `ANGULO_MAX_HUECO = 120`.
   - `reconocer.py`: `UMBRAL_ALARGAMIENTO = 1.8`, `UMBRAL_ANGULO = 90`, `UMBRAL_SOLIDEZ = 0.9`.
 - **Estilo:** el paquete ROS revisa el estilo con flake8 y pep257 (líneas de 99 caracteres como máximo, salto de línea
