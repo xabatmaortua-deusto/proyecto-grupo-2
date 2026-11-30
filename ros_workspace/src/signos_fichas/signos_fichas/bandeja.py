@@ -14,7 +14,14 @@ Colocación: 4 ArUco sueltos en las esquinas de la bandeja, vistos desde la cám
 
 Coordenadas de la bandeja (mm): origen en el centro del ArUco 0, +X hacia el ArUco 1
 y +Y hacia el ArUco 2. Pasar al marco world del robot es la calibración B3.
+
+Lente: si hay calibracion_camara.json (de herramientas/aruco/calibrar.py), se corrige la
+distorsión de la imagen entera con corregir_lente ANTES de detectar los ArUco. Así todo lo que
+viene después (homografía, enderezar, detección de fichas) trabaja ya sin distorsión.
 """
+
+import json
+import os
 
 import cv2
 import numpy as np
@@ -25,6 +32,50 @@ FONDO_MM = 250.0  # entre los centros de los ArUco 0 y 2 (PROVISIONAL: falta med
 CENTROS_MM = {0: (0.0, 0.0), 1: (ANCHO_MM, 0.0), 2: (0.0, FONDO_MM), 3: (ANCHO_MM, FONDO_MM)}
 
 DETECTOR = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50))
+MAPAS_LENTE = {}  # mapas de corregir_lente ya calculados, por (alto, ancho, k1, k2)
+
+
+def cargar_calibracion(ruta):
+    """Lee calibracion_camara.json (k1, k2) de calibrar.py. Devuelve None si no existe."""
+    if not os.path.exists(ruta):
+        return None
+    with open(ruta, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def corregir_lente(imagen, calibracion):
+    """
+    Quita la distorsión de la lente a toda la imagen. Sin calibración, la devuelve tal cual.
+
+    Es el modelo de LensModel.undistort (medir_arucos.py de clase): con c el centro de la imagen
+    y R su semidiagonal, un punto p se corrige a c + R·v·(1 + k1·r² + k2·r⁴), con v = (p - c)/R.
+    Para la imagen hace falta lo contrario: de qué píxel de la original viene cada píxel de la
+    corregida. Se despeja v con unas pocas iteraciones y se usa cv2.remap.
+    Los mapas solo dependen del tamaño y de la calibración: se calculan una vez y se reutilizan.
+    """
+    if not calibracion or (calibracion['k1'] == 0 and calibracion['k2'] == 0):
+        return imagen
+    k1, k2 = calibracion['k1'], calibracion['k2']
+    alto, ancho = imagen.shape[:2]
+    clave = (alto, ancho, k1, k2)
+    if clave not in MAPAS_LENTE:
+        MAPAS_LENTE[clave] = _mapas_lente(alto, ancho, k1, k2)
+    mapa_x, mapa_y = MAPAS_LENTE[clave]
+    return cv2.remap(imagen, mapa_x, mapa_y, cv2.INTER_LINEAR)
+
+
+def _mapas_lente(alto, ancho, k1, k2):
+    """Para cada píxel de la imagen corregida, la x y la y del píxel de la original."""
+    centro = np.float32([ancho / 2, alto / 2])
+    semidiagonal = np.hypot(ancho, alto) / 2
+    filas, columnas = np.indices((alto, ancho), np.float32)
+    u = (np.dstack([columnas, filas]) - centro) / semidiagonal  # píxeles de la corregida
+    v = u.copy()
+    for _ in range(10):  # v = u / (1 + k1·r² + k2·r⁴), con r calculado con la v anterior
+        r2 = (v ** 2).sum(axis=2, keepdims=True)
+        v = u / (1 + k1 * r2 + k2 * r2 ** 2)
+    mapa = (centro + semidiagonal * v).astype(np.float32)
+    return mapa[..., 0].copy(), mapa[..., 1].copy()
 
 
 def esquinas_mm(id_aruco):
