@@ -126,6 +126,24 @@ def _calibrar(vistas, tamano):
             'errores_px': errores, 'descartadas': []}
 
 
+def error_reproyeccion(vista, matriz, distorsion):
+    """
+    Devuelve el error (px, RMS) de una foto de la hoja con una calibración ya hecha.
+
+    Con K y D fijas, solvePnP busca dónde está la hoja y se vuelven a proyectar sus esquinas: si
+    la calibración sigue valiendo, caen donde se han detectado, como al calibrar.
+    """
+    hoja, imagen = vista
+    _, rvec, tvec = cv2.solvePnP(hoja, imagen, matriz, distorsion)
+    proyectados, _ = cv2.projectPoints(hoja, rvec, tvec, matriz, distorsion)
+    return float(np.sqrt(np.mean(np.sum((proyectados.reshape(-1, 2) - imagen) ** 2, axis=1))))
+
+
+def calibracion_vale(errores):
+    """Dice si la calibración sigue valiendo: el error RMS de las fotos, bajo ERROR_MAX_PX."""
+    return bool(errores) and float(np.sqrt(np.mean(np.square(errores)))) < ERROR_MAX_PX
+
+
 def a_camera_info(matriz, distorsion, tamano, nombre):
     """Devuelve la calibración como el ost.yaml de camera_calibration (lo que lee usb_cam)."""
     ancho, alto = tamano
