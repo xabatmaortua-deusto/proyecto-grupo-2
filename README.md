@@ -70,6 +70,27 @@ En los PCs del laboratorio (Linux con X11) se puede usar el entorno local en lug
 
 Las secciones siguientes describen el procedimiento manual equivalente.
 
+## Demo: transcriptor robótico de lengua de signos (Grupo 2)
+
+Una persona deletrea una palabra delante de la cámara y el robot 205 la forma con fichas. Diseño en `CLAUDE.md`;
+paso al robot real y lista de seguridad en `docs/ROBOT_REAL.md`.
+
+> **Pendiente:** `sistema.launch.py` y el ejecutable `orquestador` están en desarrollo (R1 y R2). Los comandos de
+> abajo son los acordados; se actualizan cuando estén en `main`.
+
+Dentro del contenedor (`./lab.sh terminal`), con `cd /home/laboratorio/ros_workspace && source install/setup.bash`:
+
+```bash
+# Simulación, con los nodos falsos de gestos y fichas
+ros2 launch signos_bringup sistema.launch.py simulacion:=true gestos:=falso fichas:=falso
+
+# Robot real (desde la red del laboratorio), con los dos métodos de visión a elegir: clasico o dl
+ros2 launch signos_bringup sistema.launch.py simulacion:=false gestos:=clasico fichas:=clasico
+```
+
+Antes de mover el robot real: alguien con la seta de emergencia, nadie en la zona de trabajo y las fichas en la
+bandeja. Una palabra por ejecución; entre palabras se vuelven a colocar las fichas a mano.
+
 ## Instalación
 
 ### 1. Clonar este repositorio
@@ -158,7 +179,7 @@ Para comprobar que el sistema funciona correctamente, ejecutar en la terminal do
 ros2 launch launcher_robots_lab_robotica sim_203.launch.py
 ```
 Esto debería ejecutar todos los nodos necesarios para poder controlar uno de los Universal Robots en simulación. Debería aparecer una interfaz gráfica en la que se muestra el robot y si se selecciona el grupo de planificación `robot`, debería permitir moverlo a diferentes posiciones, planificar y ejecutar trayectorias.
-
+
 ### Dos robots a la vez
 
 Para trabajar con dos robots en la misma escena (un único `move_group`, un único RViz) se usan los xacros combinados:
