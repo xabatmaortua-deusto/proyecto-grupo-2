@@ -43,3 +43,15 @@ class Palabra:
             self.ultima = letra
             return letra                          # letra nueva aceptada en este fotograma
         return None
+
+    def borrar(self):
+        """Quita la última letra (gesto de cara «borrar») y devuelve la letra quitada, o None.
+
+        `ultima` no cambia: si la mano sigue haciendo la letra borrada, no se vuelve a añadir
+        hasta que se suelte el gesto, igual que con una letra doble.
+        """
+        if not self.texto:
+            return None
+        letra, self.texto = self.texto[-1], self.texto[:-1]
+        self.candidata, self.cuenta = None, 0
+        return letra
