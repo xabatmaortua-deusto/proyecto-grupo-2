@@ -4,7 +4,7 @@ Reconocimiento de letras del alfabeto dactilológico (LSE) **solo con OpenCV, si
 Este documento explica qué pasos sigue la vía clásica, cuáles están hechos y por qué se ha elegido cada técnica,
 para que quien retome el trabajo sepa por dónde seguir.
 
-Estado a 30/11/2026. Actualizad las marcas de estado cada vez que se termine un paso.
+Estado a 3/12/2026. Actualizad las marcas de estado cada vez que se termine un paso.
 
 | Marca | Significado |
 |---|---|
@@ -342,8 +342,33 @@ python -m signos_gestos.comun.evaluar --via clasico --palabras --personas <perso
 ```
 
 Lee los vídeos de `datos/videos/<LETRA>/` y `datos/palabras/<PALABRA>/`. `--personas` elige el conjunto de test.
+Con `--fotos` evalúa fotos sueltas de `datos/fotos/<LETRA>/` (una predicción por foto) y guarda también
+`fallos.csv`, con cada foto mal reconocida:
 
-**Pendiente:** el dataset real (paso 0) y unir `grupo-4-gestos` a la rama de la vía clásica para tener `evaluar.py`.
+```bash
+python -m signos_gestos.comun.evaluar --via clasico --fotos --personas camara
+```
+
+**Primer resultado con fotos (3/12).** Las 107 fotos del 30/11, hechas con la cámara ELP ya ajustada
+(`herramientas/ajustar_camara.py`, docs/CAMARA.md). No se usaron para elegir los umbrales, que salieron de las fotos
+del 26/11 (persona1-5). No hay fotos de la W.
+
+| Letra | Fotos | Acierto | Qué dice cuando falla |
+|---|---|---|---|
+| A | 34 | 100 % | — |
+| B | 26 | 100 % | — |
+| O | 17 | 94 % | 1 W |
+| V | 16 | 63 % | 6 W: cuenta un dedo de más |
+| L | 14 | 43 % | 6 V y 2 `'?'` (0 dedos) |
+| **Total** | **107** | **86 %** (92) | 2 `'?'` (1,9 %) |
+
+- **L frente a V:** los ángulos se solapan. Las L miden de 78° a 104° y las V de 44° a 82°, y `UMBRAL_ANGULO` está en
+  90°, así que muchas L salen como V.
+- **V con un dedo de más:** en 6 V se cuenta un tercer hueco, y salen como W.
+- Hay que ajustarlo con datos de **entrenamiento** (paso 7), no mirando estas fotos: si se ajustan los umbrales con
+  ellas, dejan de servir como prueba.
+
+**Pendiente:** el dataset real (paso 0), fotos de la W y la evaluación final en test.
 
 ---
 

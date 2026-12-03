@@ -10,6 +10,10 @@ Los vídeos son los limpios que guarda grabar_letras.py: datos/videos/<LETRA>/<p
 Todos los fotogramas de un vídeo tienen como etiqueta su letra, también los que no tienen mano
 (cuentan como '?' si el reconocedor no dice nada).
 
+FOTOS (--fotos). Lo mismo que LETRAS, pero con fotos sueltas: una predicción por foto. Las fotos
+van en datos/fotos/<LETRA>/<persona>_<fecha>.jpg (las de herramientas/ajustar_camara.py y las del
+26/11). Además guarda fallos.csv con cada foto mal reconocida, para revisarlas a ojo.
+
 PALABRAS (T2). Pasa cada vídeo de una palabra por el reconocedor y por la clase Palabra (la
 misma que usará el nodo ROS) y compara la palabra reconocida con la real. Los vídeos van en
 datos/palabras/<PALABRA>/<persona>_<fecha>.mp4: la carpeta es la palabra real. Se graban con
@@ -21,12 +25,14 @@ Uso, desde la carpeta signos_gestos/ (la del package.xml):
     python -m signos_gestos.comun.evaluar --via clasico --personas ane     # vía clásica
     python -m signos_gestos.comun.evaluar --via rf --letras A B L O V W --carpeta otra/carpeta
     python -m signos_gestos.comun.evaluar --via rf --palabras --personas ane   # palabras (T2)
+    python -m signos_gestos.comun.evaluar --via clasico --fotos --personas camara   # fotos
 
 --personas elige el conjunto de test (por defecto, todos los vídeos: solo para probar).
 El conjunto de test NO se usa para ajustar umbrales ni para elegir el modelo (REPARTO_TAREAS.md).
 
 Resultados en resultados_evaluacion/<via>/:
     letras:   resumen.csv, matriz.csv y matriz.png
+    fotos:    lo mismo en resultados_evaluacion/<via>_fotos/, más fallos.csv
     palabras: palabras.csv (vídeo, persona, palabra real, reconocida y si es correcta)
 """
 import argparse
@@ -44,6 +50,7 @@ NADA = '?'
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CARPETA_VIDEOS = os.path.join(RAIZ, 'datos', 'videos')
 CARPETA_PALABRAS = os.path.join(RAIZ, 'datos', 'palabras')
+CARPETA_FOTOS = os.path.join(RAIZ, 'datos', 'fotos')
 SALIDA = os.path.join(RAIZ, 'resultados_evaluacion')
 
 
@@ -56,8 +63,8 @@ def persona_de(ruta):
     return os.path.basename(ruta).split('_')[0].lower()
 
 
-def buscar_videos(carpeta, etiquetas=None, personas=None):
-    """Lista de (etiqueta, ruta) de carpeta/<ETIQUETA>/*.mp4.
+def buscar_videos(carpeta, etiquetas=None, personas=None, extensiones=('.mp4',)):
+    """Lista de (etiqueta, ruta) de carpeta/<ETIQUETA>/*.mp4 (o las extensiones que se pidan).
 
     La etiqueta es la letra (T1) o la palabra (T2). Sin etiquetas, todas las subcarpetas.
     Con personas, solo los vídeos de esas personas.
@@ -73,7 +80,7 @@ def buscar_videos(carpeta, etiquetas=None, personas=None):
             continue
         for nombre in sorted(os.listdir(sub)):
             ruta = os.path.join(sub, nombre)
-            if not nombre.lower().endswith('.mp4'):
+            if not nombre.lower().endswith(extensiones):
                 continue
             if personas is None or persona_de(ruta) in personas:
                 videos.append((etiqueta, ruta))
@@ -146,6 +153,36 @@ def evaluar(crear_reconocer, videos, letras):
         predichas += p
     m, columnas = matriz_confusion(reales, predichas, letras)
     return m, columnas, resumen(m, letras, columnas)
+
+
+def evaluar_fotos(crear_reconocer, fotos, letras):
+    """Como evaluar(), pero con fotos sueltas: una predicción por foto.
+
+    Devuelve la matriz de confusión, sus columnas, las métricas por letra y la lista de fallos
+    (foto, letra real y lo que dijo el reconocedor).
+    """
+    reconocer = crear_reconocer()
+    reales, predichas, fallos = [], [], []
+    for letra, ruta in fotos:
+        imagen = cv2.imread(ruta)
+        if imagen is None:
+            raise FileNotFoundError(f'No se pudo abrir {ruta}')
+        dicha = reconocer(imagen)
+        reales.append(letra)
+        predichas.append(dicha)
+        if dicha != letra:
+            fallos.append({'foto': os.path.relpath(ruta, RAIZ), 'real': letra, 'dicha': dicha})
+    m, columnas = matriz_confusion(reales, predichas, letras)
+    return m, columnas, resumen(m, letras, columnas), fallos
+
+
+def guardar_fallos(carpeta, fallos):
+    """Guarda fallos.csv: una fila por foto mal reconocida (foto, letra real y dicha)."""
+    os.makedirs(carpeta, exist_ok=True)
+    with open(os.path.join(carpeta, 'fallos.csv'), 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=['foto', 'real', 'dicha'], delimiter=';')
+        w.writeheader()
+        w.writerows(fallos)
 
 
 def formar_palabra(predichas, estable=ESTABLE, hueco=HUECO):
@@ -283,11 +320,16 @@ def main():
                     help=f'letras a evaluar ({" ".join(LETRAS)})')
     ap.add_argument('--palabras', action='store_true',
                     help='evaluar palabras completas (T2) en vez de letras sueltas')
+    ap.add_argument('--fotos', action='store_true',
+                    help='evaluar fotos sueltas (datos/fotos/<LETRA>/*.jpg) en vez de vídeos')
     ap.add_argument('--carpeta',
                     help='carpeta con <LETRA>/<id>.mp4 o <PALABRA>/<id>.mp4 '
-                         '(por defecto datos/videos o datos/palabras)')
+                         '(por defecto datos/videos, datos/palabras o datos/fotos)')
     args = ap.parse_args()
 
+    if args.fotos:
+        evaluar_carpeta_fotos(args)
+        return
     if args.carpeta is None:
         args.carpeta = CARPETA_PALABRAS if args.palabras else CARPETA_VIDEOS
     if not os.path.isdir(args.carpeta):
@@ -314,6 +356,25 @@ def main():
     personas = ', '.join(args.personas) if args.personas else 'todas'
     guardar(carpeta, m, columnas, filas, f'{args.via} · personas: {personas}')
     print(f'\nResultados en {carpeta}')
+
+
+def evaluar_carpeta_fotos(args):
+    """La parte de main() para --fotos."""
+    carpeta_fotos = args.carpeta or CARPETA_FOTOS
+    if not os.path.isdir(carpeta_fotos):
+        raise SystemExit(f'No existe la carpeta {carpeta_fotos}')
+    fotos = buscar_videos(carpeta_fotos, args.letras, args.personas,
+                          extensiones=('.jpg', '.jpeg', '.png'))
+    if not fotos:
+        raise SystemExit(f'No hay fotos en {carpeta_fotos}')
+    print(f'{len(fotos)} fotos · vía {args.via}')
+    m, columnas, filas, fallos = evaluar_fotos(VIAS[args.via], fotos, args.letras)
+    imprimir(filas)
+    carpeta = os.path.join(SALIDA, f'{args.via}_fotos')
+    personas = ', '.join(args.personas) if args.personas else 'todas'
+    guardar(carpeta, m, columnas, filas, f'{args.via} · fotos · personas: {personas}')
+    guardar_fallos(carpeta, fallos)
+    print(f'\n{len(fallos)} fotos mal reconocidas (fallos.csv). Resultados en {carpeta}')
 
 
 if __name__ == '__main__':

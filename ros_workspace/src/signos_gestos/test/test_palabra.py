@@ -55,3 +55,20 @@ def test_none_cuenta_como_sin_letra():
 def test_valores_por_defecto():
     p = Palabra()
     assert (p.estable, p.hueco) == (10, 8)
+
+
+def test_borrar_quita_la_ultima_letra():
+    p = Palabra(estable=10)
+    pasar(p, [('B', 12), ('O', 12)])
+    assert p.borrar() == 'O'
+    assert p.texto == 'B'
+    assert Palabra().borrar() is None            # sin letras no hace nada
+
+
+def test_letra_borrada_no_vuelve_mientras_se_mantiene_el_gesto():
+    p = Palabra(estable=10, hueco=8)
+    pasar(p, [('B', 12), ('O', 12)])
+    p.borrar()
+    assert pasar(p, [('O', 30)]) == []           # sigue haciendo la O: no se repite
+    assert pasar(p, [('?', 8), ('L', 12)]) == ['L']
+    assert p.texto == 'BL'
