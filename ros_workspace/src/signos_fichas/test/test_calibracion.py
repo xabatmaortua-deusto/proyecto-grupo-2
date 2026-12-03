@@ -6,9 +6,10 @@ import os
 import cv2
 import numpy as np
 import pytest
-from signos_fichas.calibracion import (a_camera_info, CalibracionCamara, calibrar,
-                                       CENTROS_HOJA_M, contorno_en_imagen, ERROR_MAX_PX, es_nueva,
-                                       esquinas_hoja, esta_quieta, LADO_HOJA_M,
+from signos_fichas.calibracion import (a_camera_info, calibracion_vale,
+                                       CalibracionCamara, calibrar, CENTROS_HOJA_M,
+                                       contorno_en_imagen, ERROR_MAX_PX, error_reproyeccion,
+                                       es_nueva, esquinas_hoja, esta_quieta, LADO_HOJA_M,
                                        listo_para_calibrar, parametros_vista, progreso,
                                        puntos_de_imagen)
 import yaml
@@ -230,3 +231,22 @@ def test_esta_quieta():
     assert not esta_quieta(contorno, None)  # la primera imagen no se sabe
     assert esta_quieta(contorno + 0.8, contorno)  # el pulso al sujetar la hoja
     assert not esta_quieta(contorno + 10, contorno)  # moviéndola
+
+
+def test_comprobar_la_calibracion_guardada_con_la_misma_camara(vistas):
+    # La cámara no ha cambiado: el error con la calibración guardada es como al calibrar
+    errores = [error_reproyeccion(v, K_REAL, D_REAL) for v in vistas[:6]]
+    assert max(errores) < 0.6
+    assert calibracion_vale(errores)
+
+
+def test_comprobar_la_calibracion_si_la_lente_ha_cambiado(vistas):
+    # Otra lente u otro enfoque: la distorsión guardada ya no corresponde a la de la cámara.
+    # Se nota sobre todo con la hoja cerca de los bordes, por eso se piden varias posiciones
+    errores = [error_reproyeccion(v, K_REAL, np.zeros(5)) for v in vistas[:6]]
+    assert max(errores) > ERROR_MAX_PX
+    assert not calibracion_vale(errores)
+
+
+def test_comprobar_la_calibracion_sin_fotos():
+    assert not calibracion_vale([])

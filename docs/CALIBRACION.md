@@ -17,10 +17,12 @@ que `camera_calibration`** (`ost.yaml`): `usb_cam` lo publica en `camera_info` y
 | `ros2 run signos_fichas calibrador` | La ventana de calibración, como `cameracalibrator`: barras X, Y, Size y Skew y botones CALIBRATE y SAVE, que escribe `signos_bringup/config/camara_bandeja.yaml` |
 | `ros2 run signos_fichas calibrar_camara` | Vuelve a calibrar sin cámara, con las fotos que guardó SAVE |
 | `ros2 run signos_fichas corrector_distorsion` | Publica la imagen corregida en `/camara_bandeja/image_corregida`, para comprobarla |
+| `ros2 run signos_fichas comprobar_calibracion` | Dice si la calibración guardada sigue valiendo, con unas pocas fotos de la hoja y sin calibrar |
 | `signos_fichas/calibracion.py` | La lógica, sin ROS: puntos de la hoja, calibrar, YAML y `CalibracionCamara` (la clase de la práctica 2) |
 
 La calibración vale para **esa cámara, esa resolución y ese enfoque**: no depende de dónde esté la cámara, así
-que se puede hacer en cualquier mesa. Si se cambia la resolución o el enfoque, hay que repetirla.
+que se puede hacer en cualquier mesa. Si se cambia la resolución o el enfoque, hay que repetirla. Para saber si
+sigue valiendo sin calibrar de nuevo, ver el [paso 5](#paso-5-sigue-valiendo-la-calibración).
 
 ## Paso 0: la cámara dentro del contenedor
 
@@ -154,6 +156,38 @@ ros2 run signos_fichas corrector_distorsion
 En `rqt_image_view`, elige `/camara_bandeja/image_corregida` (puede hacer falta darle a "refresh topics"): los bordes
 de la hoja y de la mesa tienen que salir rectos también cerca de los bordes de la imagen. Con `-p alpha:=1.0` se ve
 la imagen entera, con los bordes negros que deja la corrección.
+
+## Paso 5: ¿sigue valiendo la calibración?
+
+K y D quedan guardadas en `camara_bandeja.yaml` (en git), así que no hace falta calibrar cada vez que se monta la
+cámara. Lo que no se guarda es el enfoque: en la ELP es el anillo de la lente, que no se puede leer desde el
+ordenador, y si alguien lo gira, K y D dejan de valer sin que nada avise. Para comprobarlo, con la cámara del paso 1
+en marcha:
+
+```bash
+ros2 run signos_fichas comprobar_calibracion
+```
+
+Pon la hoja **quieta en 5 sitios distintos**, sobre todo cerca de los bordes y las esquinas de la imagen (que es
+donde más se nota la distorsión). De cada foto se calcula el error de reproyección con la K y la D guardadas, sin
+recalcularlas, y al final sale el error total:
+
+- **Menos de 1,5 px** (lo mismo que pide SAVE): la calibración vale. Con la cámara sin tocar sale como al calibrar.
+- **1,5 px o más**: probablemente se ha tocado el enfoque o la lente. Hay que recalibrar (pasos 2 y 3).
+- Si la cámara no da la resolución de la calibración (1920 × 1080), lo dice y se para.
+
+Con una sola foto no basta: `solvePnP` ajusta dónde está la hoja y eso esconde parte del error. En las pruebas con
+fotos sintéticas, una lente con otra distorsión da de 1 a 5 px según dónde esté la hoja, pero un cambio pequeño
+de la focal (un 10 %) puede quedarse por debajo de 1 px. Cambios así de pequeños apenas mueven las fichas, pero si
+dudas, recalibra. Más fotos: `--ros-args -p fotos:=8`.
+
+Si la cámara tuviera autofoco, tiene que estar apagado o el enfoque cambiará solo. Se ve con:
+
+```bash
+v4l2-ctl -d /dev/video0 --list-ctrls
+```
+
+Si sale `focus_automatic_continuous`, ponlo a 0 (`v4l2-ctl -d /dev/video0 -c focus_automatic_continuous=0`).
 
 ## Problemas frecuentes
 
