@@ -4,12 +4,12 @@ camera_name: camara_bandeja
 camera_matrix:
   rows: 3
   cols: 3
-  data: [1395.181229, 0.0, 1018.055468, 0.0, 1392.632462, 475.476265, 0.0, 0.0, 1.0]
+  data: [1369.697128, 0.0, 997.678832, 0.0, 1372.253646, 464.79785, 0.0, 0.0, 1.0]
 distortion_model: plumb_bob
 distortion_coefficients:
   rows: 1
   cols: 5
-  data: [-0.452701, 0.208427, 0.001372, -0.000835, 0.0]
+  data: [-0.421863, 0.170701, -0.001265, 0.002028, 0.0]
 rectification_matrix:
   rows: 3
   cols: 3
@@ -17,5 +17,5 @@ rectification_matrix:
 projection_matrix:
   rows: 3
   cols: 4
-  data: [1080.555548, 0.0, 1033.249194, 0.0, 0.0, 1285.865144, 466.099802, 0.0, 0.0,
+  data: [1050.150373, 0.0, 1023.281704, 0.0, 0.0, 1267.481943, 451.886691, 0.0, 0.0,
     0.0, 1.0, 0.0]
