@@ -5,9 +5,11 @@ Las fichas reales son de Scrabble: no tienen raya, así que el giro sale de la f
 
 Letra, por agujeros y cortes con líneas (no depende del giro):
 - 2 agujeros: B.   1 agujero: O si es grande, A si es pequeño.
-- Sin agujeros: L, V o W según cuántos trazos corta una línea horizontal (1, 2 o 3-4).
+- Sin agujeros: L, V o W según cuántos trazos corta una línea horizontal (1, 2 o 4).
 Giro: se compara la letra en sus 4 giros con una plantilla de la letra derecha (cv2.putText) y
 gana el que más se parece. La O es simétrica: su giro no se puede saber y se devuelve 0.
+Letras fuera del alcance: la E (3 cortes) y la C (se parece poco a la V) se rechazan; la D pasa
+por O y la M por W.
 """
 
 import cv2
@@ -16,6 +18,18 @@ import numpy as np
 LADO = 32  # px del cuadrado donde se comparan letra y plantilla
 AGUJERO_MIN = 0.02  # un agujero ocupa al menos esto del rectángulo de la letra
 AGUJERO_O = 0.25  # el de la O ocupa ~50 % y el de la A ~8 % (vídeos del 26-11)
+PARECIDO_MIN = 0.27  # IoU con la plantilla: las letras reales dan >= 0.27 y la C ~0.2
+
+
+def reconocer_clasico(recorte):
+    """Devuelve (letra, giro, confianza), o ('', 0, 0.0) si no es una letra conocida.
+
+    giro: np.rot90(recorte, giro) deja la letra derecha. confianza: 1.0 si la regla es clara.
+    """
+    letra, giro, parecido = letra_clasico(recorte)
+    if not letra or parecido < PARECIDO_MIN:
+        return '', 0, 0.0
+    return letra, giro, 1.0
 
 
 def letra_clasico(recorte):
@@ -47,7 +61,7 @@ def _letra(mascara):
     if len(huecos) == 1:
         return 'O' if huecos[0] > AGUJERO_O else 'A'
     if not huecos:
-        return {1: 'L', 2: 'V', 3: 'W', 4: 'W'}.get(cortes(normalizar(mascara)), '')
+        return {1: 'L', 2: 'V', 4: 'W'}.get(cortes(normalizar(mascara)), '')  # 3: la E
     return ''
 
 
