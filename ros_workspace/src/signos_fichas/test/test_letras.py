@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import pytest
 
-from signos_fichas.letras import giro_clasico
+from signos_fichas.letras import giro_clasico, letra_clasico
 
 # Recortes reales: de detectar_clasico a 4 px/mm (fotos del 23-11) y, los _v, de
 # herramientas/fichas/recortes_letras.py (vídeos del 26-11). El nombre es
@@ -25,5 +25,22 @@ def test_giro_clasico_con_fichas_reales(ruta, k):
     # Girar el recorte k cuartos de vuelta equivale a tener la ficha girada en la bandeja,
     # así cada recorte real prueba los 4 giros
     letra, giro, _ = os.path.basename(ruta).split('_')
+    if letra == 'O':
+        pytest.skip('la O es simétrica: su giro no se puede saber por la forma')
     recorte = np.rot90(cv2.imread(ruta), k)
     assert giro_clasico(recorte, letra) == (int(giro[1]) - k) % 4
+
+
+@pytest.mark.parametrize('ruta', DATOS, ids=os.path.basename)
+@pytest.mark.parametrize('k', range(4))
+def test_letra_clasico_con_fichas_reales(ruta, k):
+    letra, giro, _ = os.path.basename(ruta).split('_')
+    recorte = np.rot90(cv2.imread(ruta), k)
+    letra_obtenida, giro_obtenido, parecido = letra_clasico(recorte)
+    assert letra_obtenida == letra
+    assert giro_obtenido == (0 if letra == 'O' else (int(giro[1]) - k) % 4)
+    assert 0.0 < parecido <= 1.0
+
+
+def test_sin_letra():
+    assert letra_clasico(np.full((60, 60, 3), 200, np.uint8)) == ('', 0, 0.0)  # Ficha lisa
