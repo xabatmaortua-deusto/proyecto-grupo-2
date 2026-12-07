@@ -9,7 +9,8 @@ import pytest
 
 from signos_fichas.letras import giro_clasico
 
-# Recortes de detectar_clasico a 4 px/mm de las fotos del 23-11. El nombre es
+# Recortes reales: de detectar_clasico a 4 px/mm (fotos del 23-11) y, los _v, de
+# herramientas/fichas/recortes_letras.py (vídeos del 26-11). El nombre es
 # <letra>_g<giro>_<n>.png: np.rot90(recorte, giro) deja la letra derecha.
 DATOS = sorted(glob.glob(os.path.join(os.path.dirname(__file__), 'datos', '*.png')))
 
