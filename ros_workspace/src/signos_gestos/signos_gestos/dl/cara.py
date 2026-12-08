@@ -35,7 +35,7 @@ OJO_DERECHO = (33, 133, 159, 145)
 OJO_IZQUIERDO = (362, 263, 386, 374)
 
 # Valores iniciales: se ajustan con los vídeos de entrenamiento.
-UMBRAL_APERTURA = 0.20       # por debajo se considera cerrado
+UMBRAL_APERTURA = 0.17       # por debajo se considera cerrado
 UMBRAL_INCLINACION = 15      # grados respecto a la horizontal
 
 _detector = None
