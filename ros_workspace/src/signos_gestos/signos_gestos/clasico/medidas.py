@@ -46,11 +46,19 @@ import numpy as np
 
 # Un hueco interior cuenta como agujero de la O si su área es al menos esta fracción del área de la
 # mano. Los huecos más pequeños son ruido de la segmentación.
-FRACCION_MIN_AGUJERO = 0.02
+# Elegido con las fotos de entrenamiento del 26/11 (persona1-5, apartado 10.1 del cuaderno): el
+# agujero de la O ocupa entre el 6 % y el 13 % de la mano, y los huecos por sobreexposición de las
+# demás letras casi siempre menos del 3,5 % (una A llega al 8 %). Antes era 0.02 y la mitad de las
+# A salían como O.
+FRACCION_MIN_AGUJERO = 0.05
 
 # Un defecto de convexidad es un hueco entre dos dedos si su profundidad supera esta fracción del
 # radio del círculo mínimo que encierra la mano (así no depende de la distancia a la cámara)...
-FRACCION_MIN_PROFUNDIDAD = 0.25
+# Elegido con las fotos de entrenamiento del 26/11 (persona1-5, apartado 10.2 del cuaderno): los
+# huecos reales de la V y la W tienen profundidad > 0,7, y la mayoría de los huecos falsos de la A
+# y la B (muñeca, nudillos sobreexpuestos) quedan entre 0,25 y 0,5. Con 0.25 (valor inicial) se
+# acertaban 12 de 30 fotos; con 0.4, 17 de 30.
+FRACCION_MIN_PROFUNDIDAD = 0.4
 # ...y si es estrecho: el ángulo en su punto más profundo es menor que este. Las curvas anchas son
 # los lados de la palma, no huecos entre dedos. En la L el hueco índice-pulgar mide unos 105-110°
 # (se mide desde la base hasta las puntas de dos dedos gruesos), así que el límite queda por

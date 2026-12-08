@@ -10,7 +10,7 @@ import os
 import cv2
 import numpy as np
 
-from signos_gestos.comun.evaluar import (buscar_videos, evaluar, evaluar_palabras,
+from signos_gestos.comun.evaluar import (buscar_videos, evaluar, evaluar_fotos, evaluar_palabras,
                                          formar_palabra, matriz_confusion, persona_de, resumen)
 
 
@@ -89,6 +89,23 @@ def test_evaluar_recorre_videos_por_letra_y_persona(tmp_path):
     total = filas[-1]
     assert total['fotogramas'] == 40
     assert total['acierto'] == 0.5
+
+
+# ------------------------------------------------------------------ fotos
+def test_evaluar_fotos_una_prediccion_por_foto_y_lista_de_fallos(tmp_path):
+    for letra, nombre, color in [('A', 'camara_1.jpg', COLORES['A']),
+                                 ('A', 'camara_2.jpg', COLORES['B']),     # A mal hecha
+                                 ('B', 'camara_1.jpg', COLORES['B']),
+                                 ('B', 'persona1_1.jpg', COLORES['B'])]:
+        os.makedirs(tmp_path / letra, exist_ok=True)
+        cv2.imwrite(str(tmp_path / letra / nombre), np.full((64, 64, 3), color, np.uint8))
+
+    fotos = buscar_videos(str(tmp_path), ['A', 'B'], ['camara'], extensiones=('.jpg',))
+    assert len(fotos) == 3
+    m, columnas, filas, fallos = evaluar_fotos(lambda: por_color, fotos, ['A', 'B'])
+    assert m.tolist() == [[1, 1, 0], [0, 1, 0]]
+    assert filas[-1]['acierto'] == 2 / 3
+    assert [(f['real'], f['dicha']) for f in fallos] == [('A', 'B')]
 
 
 # ------------------------------------------------------------------ palabras (T2)

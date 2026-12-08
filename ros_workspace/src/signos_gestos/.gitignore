@@ -9,6 +9,8 @@ datos_recortados/
 
 # Resultados generados por los scripts (se pueden regenerar)
 resultados_*/
+# Fotos de prueba de herramientas/ajustar_camara.py
+fotos_camara/
 
 # Modelos: hand_landmarker.task lo descarga el script solo; los .pt entrenados pesan mucho
 *.task
@@ -23,3 +25,6 @@ __pycache__/
 .ipynb_checkpoints/
 .venv*/
 .vscode/
+
+# Modelos de la cara (Haar y FaceLandmarker): los descarga herramientas/descargar_modelos_cara.py
+modelos/
