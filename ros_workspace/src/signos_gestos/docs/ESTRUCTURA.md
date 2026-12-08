@@ -48,6 +48,7 @@ signos_gestos/
 ├── herramientas/                # Scripts que se ejecutan a mano, fuera de ROS
 │   ├── grabar_letras.py         # Grabar ejemplos de cada letra
 │   ├── importar_palabra.py      # Meter vídeos de palabras (móvil, cámara de Windows) en datos/palabras/
+│   ├── recortar_fotos.py        # Recortar la mano de las fotos sueltas (datos/fotos/) para la red
 │   ├── entrenar.ipynb           # Entrenar la ResNet18 de la vía DL con los recortes
 │   ├── entrenar_letras.py       # Entrenar el Random Forest de MediaPipe (referencia)
 │   ├── analisis_medidas.ipynb   # Gráficas de medidas por letra para elegir umbrales (vía clásica)

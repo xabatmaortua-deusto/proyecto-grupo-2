@@ -117,6 +117,7 @@ datos/videos/<LETRA>/<persona>_<fecha>.mp4      vídeo limpio de cada letra     
 datos/palabras/<PALABRA>/<persona>_<fecha>.mp4  vídeo de cada palabra          → Drive
 datos/fotos/<LETRA>/<persona>_<fecha>.jpg       fotos sueltas de cada letra    → Drive (Trabajo_Vision/Fotos/)
 datos/recortes/<LETRA>/...jpg                   recortes de la mano (red)      → no se sube: se regenera
+datos/recortes_fotos/<LETRA>/...jpg             recortes de las fotos (red)    → no se sube: herramientas/recortar_fotos.py
 ```
 
 **Fotos del 26/11** (`datos/fotos/`): 7 personas × 6 letras = 42 fotos con la webcam, fondo blanco y mano

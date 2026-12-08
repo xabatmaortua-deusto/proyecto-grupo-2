@@ -63,8 +63,10 @@ def extraer(npz, args):
         if n % args.cada == 0 and not np.isnan(p).any():
             destino = os.path.join(carpeta, f"{ident}_{n:04d}.jpg")
             if not os.path.exists(destino):
-                cv2.imwrite(destino, recorte_mano(frame, p, args.tam, args.margen),
-                            [cv2.IMWRITE_JPEG_QUALITY, 92])
+                # imencode + tofile y no cv2.imwrite: imwrite no escribe (y no avisa) si la ruta
+                # tiene tildes en Windows, como «Robótica»
+                cv2.imencode(".jpg", recorte_mano(frame, p, args.tam, args.margen),
+                             [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tofile(destino)
             guardados += 1
         n += 1
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -82,7 +84,8 @@ def muestra(letras, tam=160):
         ficheros = sorted(glob.glob(os.path.join(CARPETA_RECORTES, letra, "*.jpg")))
         if not ficheros:
             continue
-        img = cv2.resize(cv2.imread(ficheros[len(ficheros) // 2]), (tam, tam))
+        img = cv2.imdecode(np.fromfile(ficheros[len(ficheros) // 2], dtype=np.uint8), cv2.IMREAD_COLOR)
+        img = cv2.resize(img, (tam, tam))
         texto(img, letra, (6, 30), 0.9, (255, 255, 255), 2)
         fotos.append(img)
     if not fotos:
@@ -92,7 +95,7 @@ def muestra(letras, tam=160):
     filas = [np.hstack(fotos[i:i + columnas]) for i in range(0, len(fotos), columnas)]
     os.makedirs(SALIDA, exist_ok=True)
     ruta = os.path.join(SALIDA, "muestra.jpg")
-    cv2.imwrite(ruta, np.vstack(filas))
+    cv2.imencode(".jpg", np.vstack(filas))[1].tofile(ruta)
     return ruta
 
 
