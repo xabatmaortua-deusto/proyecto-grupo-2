@@ -1,10 +1,9 @@
-r"""Probar en directo el control con la cara (vía clásica y DL) y grabar vídeos de gestos de cara.
+r"""Probar en directo el control con la cara (vía clásica) y grabar vídeos de gestos de cara.
+
 Qué hace
 --------
-Abre la cámara de la cara y, si se indica, también la de la mano.
-En la imagen de la cara dibuja las detecciones de Haar (clasico/cara.py)
-o los puntos faciales de MediaPipe (dl/cara.py), según la vía seleccionada,
-y escribe:
+Abre la cámara de la cara y, si se indica, también la de la mano. En la imagen de la cara dibuja
+la cara y los ojos que encuentran los clasificadores Haar (clasico/cara.py) y escribe:
     - el estado de la cara en este fotograma (normal, guino, ojos_cerrados, inclinada, sin_cara),
     - el estado del control (esperando, escuchando, terminada) y la palabra (comun/control.py),
     - el último evento (empezar, borrar, terminar).
@@ -16,12 +15,9 @@ datos/cara/<GESTO>/<persona>_<fecha>.mp4. Las instrucciones están en docs/CONTR
 
 Uso
 ---
-    Uso
----
-    python herramientas/probar_cara.py --cara 0 --via clasico  # Haar
-    python herramientas/probar_cara.py --cara 0 --via dl       # MediaPipe
-    python herramientas/probar_cara.py --cara 0 --mano 1       # cara + mano
-    python herramientas/probar_cara.py --cara 0 --persona ane  # grabar vídeos
+    python herramientas/probar_cara.py --cara 0                       # solo la cara
+    python herramientas/probar_cara.py --cara 0 --mano 1              # cara + mano
+    python herramientas/probar_cara.py --cara 0 --persona ane         # para grabar vídeos
 
 En Windows se puede ejecutar sobre el repo clonado en WSL (WSL no ve las cámaras USB):
     python \\wsl.localhost\Ubuntu-24.04\home\<usuario>\proyecto-grupo-2\...\probar_cara.py --cara 0
@@ -48,7 +44,6 @@ sys.path.insert(0, CARPETA_PAQUETE)
 from signos_gestos.clasico.cara import clasificar_cara, detectar  # noqa: E402
 from signos_gestos.clasico.reconocer import reconocer  # noqa: E402
 from signos_gestos.comun.control import Control  # noqa: E402
-from signos_gestos.dl import cara as cara_dl  # noqa: E402
 
 ANCHO, ALTO = 1280, 720
 GESTOS = ['guino', 'inclinada', 'ojos_cerrados', 'nada']   # la tecla 1 es GESTOS[0]...
@@ -86,23 +81,6 @@ def dibujar_cara(imagen, cara, ojos):
     for x, y, w, h in ojos:
         cv2.rectangle(imagen, (x, y), (x + w, y + h), AMARILLO, 2)
 
-def dibujar_cara_dl(imagen, puntos):
-    """Dibuja los puntos de los ojos y la línea entre sus centros."""
-    if puntos is None:
-        return
-
-    for indice in cara_dl.OJO_DERECHO + cara_dl.OJO_IZQUIERDO:
-        x, y = puntos[indice]
-        cv2.circle(imagen, (int(x), int(y)), 4, AMARILLO, -1)
-
-    a = cara_dl.centro_ojo(puntos, cara_dl.OJO_DERECHO)
-    b = cara_dl.centro_ojo(puntos, cara_dl.OJO_IZQUIERDO)
-
-    cv2.line(imagen,
-             (int(a[0]), int(a[1])),
-             (int(b[0]), int(b[1])),
-             VERDE, 2)
-
 
 def nuevo_grabador(gesto, persona, tam):
     """Abre un vídeo en datos/cara/<gesto>/<persona>_<fecha>.mp4; devuelve (ruta, grabador)."""
@@ -120,8 +98,6 @@ def main():
     ap.add_argument('--mano', type=int, help='número de la cámara de la mano (opcional)')
     ap.add_argument('--persona', default='prueba',
                     help='nombre para los vídeos grabados (solo letras y números, minúsculas)')
-    ap.add_argument('--via', choices=['clasico', 'dl'], default='clasico',
-                help='método de reconocimiento facial')
     args = ap.parse_args()
 
     cam_cara = abrir_camara(args.cara)
@@ -135,22 +111,9 @@ def main():
         if not ok:
             break
         if grabador is not None:
-            grabador.write(frame)                       # el vídeo se guarda sin dibujos        
-        if args.via == 'clasico':
-            cara, ojos, girada = detectar(frame)
-            estado = clasificar_cara(cara, ojos, girada)
-        else:
-            puntos = cara_dl.detectar(frame)
-
-            if puntos is None:
-                estado = 'sin_cara'
-            else:
-                derecha = cara_dl.apertura_ojo(puntos, cara_dl.OJO_DERECHO)
-                izquierda = cara_dl.apertura_ojo(puntos, cara_dl.OJO_IZQUIERDO)
-                angulo = cara_dl.angulo_ojos(puntos)
-
-                estado = cara_dl.clasificar_cara(derecha, izquierda, angulo)
-
+            grabador.write(frame)                       # el vídeo se guarda sin dibujos
+        cara, ojos, girada = detectar(frame)
+        estado = clasificar_cara(cara, ojos, girada)
         letra = '?'
         mano = None
         if cam_mano is not None:
@@ -163,14 +126,8 @@ def main():
             print(f'{nuevo:9s} palabra={control.texto!r}', flush=True)
 
         vista = frame.copy()
-
-        if args.via == 'clasico':
-            dibujar_cara(vista, cara, ojos)
-        else:
-            dibujar_cara_dl(vista, puntos)
-
-        escribir(vista, f'cara ({args.via}): {estado}', 0)
-
+        dibujar_cara(vista, cara, ojos)
+        escribir(vista, f'cara: {estado}', 0)
         escribir(vista, f'control: {control.estado}   palabra: {control.texto or "-"}', 1,
                  VERDE if control.estado == 'escuchando' else AMARILLO)
         escribir(vista, f'ultimo evento: {evento}   mano: {letra}', 2)
