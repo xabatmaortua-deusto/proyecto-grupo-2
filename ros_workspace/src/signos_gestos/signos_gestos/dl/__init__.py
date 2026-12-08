@@ -1,1 +1,0 @@
-from signos_gestos.dl.cara import estado_cara
