@@ -107,8 +107,9 @@ El material de clase está en [`herramientas/aruco/`](../herramientas/aruco/READ
       calcula con el lado de 80 mm. Si coincide con la regla, se pasa a `bandeja.py`.
 
 **Código (Mikel)**
-- [ ] `bandeja.py`: aplicar la calibración (`LensModel.undistort`, ver el apartado 7 del README) a las esquinas de los
-      ArUco y a los puntos de las fichas antes de la homografía, y poner `ANCHO_MM` y `FONDO_MM` medidos.
+- [x] `bandeja.py`: corregir la lente con `CalibracionCamara` y `camara_bandeja.yaml` (09-12) antes de detectar los
+      ArUco. Ver [`CADENA_FICHAS.md`](CADENA_FICHAS.md).
+- [ ] Poner `ANCHO_MM` y `FONDO_MM` medidos en `bandeja.py` (ahora 300 × 250 mm provisionales).
 - [ ] Probar con los vídeos del 26-11 que se enderezan y que la detección encuentra las fichas.
 
 ## Sesión de fotos (B1 y B4): lista de comprobación
@@ -215,9 +216,13 @@ tendrá `Ficha.msg` ni `FichaArray.msg`.
    *30-11: nodos falsos y launch hechos (Garai, rama `bringup/nodos-falsos`, ver [`SIMULACION.md`](SIMULACION.md)).
    Falta la PR de la escena, y entonces añadir la escena al launch.*
 2. **Transformación bandeja → `world`**: campos en `mesa.yaml` y función con tests (reflexión incluida).
+   *30-11: `bandeja_a_world` y `colocacion_desde_aruco` hechas, con tests (Mikel). Faltan en `mesa.yaml`
+   `bandeja.aruco_0` y `bandeja.angulo_0_1`, que se miden en B3.*
 3. **C2 en el paquete**: `coger(ficha)` y `dejar(hueco)` en `signos_robot`, a partir de `pruebas/prueba_coger_soltar.py`.
 4. **Orquestador (C3) y sus tests (C4)**, en simulación con los nodos falsos.
 5. **Nodo `signos_fichas` (B7)** sobre la cadena de visión, con `metodo` y salida en `world`.
+   *09-12: `cadena.py` (cadena completa) y `nodo_fichas` hechos, con tests (Mikel); sin probar todavía con ROS y la
+   cámara real. Ver [`CADENA_FICHAS.md`](CADENA_FICHAS.md).*
 6. **Laboratorio**: B3 (ArUco respecto a la base, comprobado llevando la pinza encima de cada esquina), `home` fuera
    de la cámara, cámara USB en el contenedor (D2), lectura del estado de la pinza y el segfault del driver al lanzar
    `robot_205`.
