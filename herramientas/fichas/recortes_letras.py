@@ -1,14 +1,12 @@
 """
-Saca recortes de fichas etiquetados de los vídeos de una sola letra (tipo 1 de la sesión de fotos).
+Recortes etiquetados de vídeos de una sola letra, todas derechas: t1_<letra>_<luz>.mp4 -> <letra>_g0_*.png.
 
-En esos vídeos todas las fichas son de la misma letra y están derechas (±30°), así que la letra
-sale del nombre del vídeo (t1_<letra>_...) y el giro es 0. No hace falta enderezar con los ArUco:
-la cámara es cenital y se busca la ficha en el fotograma tal cual, con el mismo recorte que
-signos_fichas.deteccion. Los recortes se guardan como <letra>_g0_<vídeo>_<n>.png.
+Recorta como en ejecución (enderezada a 2 px/mm). --sin-aruco: vídeos del 26-11.
 
     export PYTHONPATH=ros_workspace/src/signos_fichas
-    python3 herramientas/fichas/recortes_letras.py ros_workspace/datasets/fichas/crudo/2026-11-26/t1_*.mp4 \
-        --salida ros_workspace/datasets/fichas/letras
+    python3 herramientas/fichas/recortes_letras.py crudo/2026-12-10/t1_*.mp4 \
+        --calibracion ros_workspace/src/signos_bringup/config/camara_bandeja.yaml --salida letras_1210
+    python3 herramientas/fichas/recortes_letras.py crudo/2026-11-26/t1_*.mp4 --sin-aruco --cada 20 --salida letras
 """
 
 import argparse
@@ -17,33 +15,49 @@ import os
 import cv2
 import numpy as np
 
-from signos_fichas.deteccion import CONTRASTE_MIN, _ficha, _rectangulo_de_ficha
+from signos_fichas.calibracion import CalibracionCamara
+from signos_fichas.compuestas import enderezar_foto
+from signos_fichas.deteccion import (CONTRASTE_MIN, PX_POR_MM, _ficha, _rectangulo_de_ficha,
+                                     detectar_clasico)
 
-PX_POR_MM = 3.3  # vídeos del 26-11: una ficha mide unos 62-66 px
+PX_POR_MM_SIN_ARUCO = 3.3  # vídeos del 26-11
 
 
-def recortes(fotograma, px_por_mm=PX_POR_MM):
-    """Recortes de las fichas de un fotograma (como deteccion.detectar_clasico, sin los ArUco)."""
+def recortes(fotograma, min_aruco=3):
+    """Recortes de las fichas como en ejecución: enderezada + detectar_clasico."""
+    enderezada = enderezar_foto(fotograma, min_aruco)
+    if enderezada is None:
+        return []
+    return [f['recorte'] for f in detectar_clasico(enderezada)]
+
+
+def recortes_sin_aruco(fotograma, px_por_mm=PX_POR_MM_SIN_ARUCO):
+    """Recortes buscando las fichas en el fotograma tal cual, escalados a PX_POR_MM."""
     brillo = cv2.cvtColor(fotograma, cv2.COLOR_BGR2HSV)[:, :, 2]
     otsu, _ = cv2.threshold(brillo, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     binaria = (brillo > max(otsu, np.median(brillo) + CONTRASTE_MIN)).astype(np.uint8) * 255
     binaria = cv2.morphologyEx(binaria, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     contornos, _ = cv2.findContours(binaria, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     rects = [_rectangulo_de_ficha(c, px_por_mm) for c in contornos]
-    return [_ficha(fotograma, r, px_por_mm, 1.0)['recorte'] for r in rects if r is not None]
+    escala = PX_POR_MM / px_por_mm
+    return [cv2.resize(_ficha(fotograma, r, px_por_mm, 1.0)['recorte'], None, fx=escala, fy=escala,
+                       interpolation=cv2.INTER_AREA) for r in rects if r is not None]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('videos', nargs='+')
     parser.add_argument('--salida', required=True)
-    parser.add_argument('--cada', type=int, default=20, help='un fotograma de cada tantos (20 = ~1 s)')
-    parser.add_argument('--px-por-mm', type=float, default=PX_POR_MM)
+    parser.add_argument('--cada', type=int, default=10, help='un fotograma de cada tantos (10 = 1 s a 10 FPS)')
+    parser.add_argument('--calibracion', help='YAML de la cámara para quitar la distorsión')
+    parser.add_argument('--min-aruco', type=int, default=3)
+    parser.add_argument('--sin-aruco', action='store_true')
     args = parser.parse_args()
 
+    calibracion = CalibracionCamara.desde_yaml(args.calibracion) if args.calibracion else None
     os.makedirs(args.salida, exist_ok=True)
     for ruta in args.videos:
-        nombre = os.path.splitext(os.path.basename(ruta))[0]  # t1_A_luzlab_1
+        nombre = os.path.splitext(os.path.basename(ruta))[0]  # t1_A_luzlab
         letra = nombre.split('_')[1]
         video = cv2.VideoCapture(ruta)
         n_fotograma = n_recortes = 0
@@ -52,7 +66,10 @@ def main():
             if not ok:
                 break
             if n_fotograma % args.cada == 0:
-                for recorte in recortes(fotograma, args.px_por_mm):
+                if calibracion:
+                    fotograma = calibracion.corregir(fotograma)
+                encontrados = recortes_sin_aruco(fotograma) if args.sin_aruco else recortes(fotograma, args.min_aruco)
+                for recorte in encontrados:
                     cv2.imwrite(os.path.join(args.salida, f'{letra}_g0_{nombre}_{n_recortes:03d}.png'), recorte)
                     n_recortes += 1
             n_fotograma += 1

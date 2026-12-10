@@ -1,20 +1,10 @@
 """
-Crea el dataset del clasificador de letras (reconocer_dl) a partir de recortes etiquetados.
+Dataset del clasificador de letras: clase = letra + giro (A0..W3), O y 'otra' sin giro.
 
-Los recortes se llaman <letra>_g<giro>_<vídeo>_<n>.png, como los de recortes_letras.py
-(np.rot90(recorte, giro) deja la letra derecha; letra = 'otra' para las que no son de las 6).
-Cada recorte se guarda en sus 4 giros y la clase es la letra con su giro (A0..A3, B0..B3...),
-salvo la O y 'otra', que no tienen giro. Así la red da la letra y el giro de una vez.
+Cada recorte <letra>_g<giro>_<vídeo>_<n>.png se guarda en sus 4 giros. Val: último 20 % de cada vídeo.
 
-La validación es el último 20 % de los recortes de cada vídeo (no hay un vídeo por letra para
-separar por vídeo, y así los fotogramas casi iguales no caen en train y val a la vez).
-
-    python3 herramientas/fichas/dataset_letras.py ros_workspace/datasets/fichas/letras \
-        ros_workspace/datasets/fichas/letras_otras --salida ros_workspace/datasets/fichas/letras_dl
-
-Entrenar (fliplr=0: una letra en espejo no es la misma letra):
-    yolo classify train data=ros_workspace/datasets/fichas/letras_dl model=yolo11n-cls.pt \
-        imgsz=64 epochs=30 fliplr=0 project=runs
+    python3 herramientas/fichas/dataset_letras.py letras letras_otras --salida letras_dl
+    yolo classify train data=letras_dl model=yolo11n-cls.pt imgsz=64 epochs=30 fliplr=0 project=runs
 """
 
 import argparse
@@ -26,10 +16,13 @@ import cv2
 import numpy as np
 
 VAL = 0.2
+LETRAS = 'ABLOVW'
 
 
 def clase(letra, giro):
-    return letra if letra in ('O', 'otra') else f'{letra}{giro}'
+    if letra not in LETRAS:
+        return 'otra'
+    return letra if letra == 'O' else f'{letra}{giro}'
 
 
 def main():
