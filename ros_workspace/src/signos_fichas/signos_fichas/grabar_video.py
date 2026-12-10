@@ -9,6 +9,7 @@ import argparse
 import cv2
 from cv_bridge import CvBridge
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import Image
 
 
@@ -40,7 +41,7 @@ def main():
     try:
         while rclpy.ok() and estado['n'] < args.segundos * args.fps:
             rclpy.spin_once(nodo, timeout_sec=1.0)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):  # Ctrl+C: se cierra el vídeo igual
         pass
     if estado['video'] is not None:
         estado['video'].release()
