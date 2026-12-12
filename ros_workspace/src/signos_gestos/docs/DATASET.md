@@ -173,7 +173,97 @@ Los originales están en el portátil de Keltse. Hay que subirlos al Drive, a `d
 ## 9. Decisiones pendientes
 
 - [ ] Cómo se hace cada letra en LSE: fotos de referencia en `docs/figuras/letras/` (todos).
-- [ ] Qué persona es el conjunto de test (F1.1, todos).
+- [ ] Qué personas son el conjunto de test y cuáles validación (F1.1, todos; ver §10.4).
 - [ ] Si `dataset_letras/*.npz` va en git o en el Drive (todo el grupo, ver `ESTRUCTURA.md`).
 - [ ] Si tenemos ya la cámara ELP y cuándo se puede grabar en el laboratorio.
 - [ ] Quién sale en los vídeos de prueba del apartado 8.
+- [ ] Las 4 personas de fuera del equipo de visión para el dataset final (§10.4).
+
+---
+
+## 10. Estado a 12/12 y cómo terminar el dataset final
+
+### 10.1 Qué hay ahora
+
+| Qué | Cuántos | Persona | Dónde |
+|---|---|---|---|
+| Fotos de móvil del 26/11 (4K) | 42 (7 personas × 6 letras) | `persona1` … `persona7` | Drive, `fotos/` |
+| Fotos de la cámara ELP del 30/11 | 107, **sin W** | `d1130` (tanda: no se apuntó quién sale) | `datos/fotos/<LETRA>/` y Drive |
+| Fotos de la cámara ELP del 10/12, 18:38–18:54 | 182 | `d1210a` (tanda) | ídem |
+| Fotos de la cámara ELP del 10/12, 18:56–18:59 | 89 | `d1210b` (tanda) | ídem |
+| Vídeos de palabras del 10/12 (BOLA, OLA, LOBO; luz de día y artificial) | 6 | `ainhoa` | Drive, `palabras/` |
+| Vídeos de palabras de noviembre | 7 | `desconocido` (apartado 8) | Drive, `palabras/` |
+| Vídeos de letras sueltas (`grabar_letras.py`) | — | — | No hay (o no están en el Drive) |
+
+Las fotos de la ELP se llamaban `camara_<fecha>.jpg`. Se renombraron por **tandas** (`d1130`, `d1210a`, `d1210b`)
+porque no se sabe quién sale en cada una; el cambio y el **tramo** de cada foto (ráfaga seguida de una misma letra)
+están en `datos/fotos/tramos.csv`. En el Drive se renombran con el mismo criterio.
+
+### 10.2 Resultados de referencia (12/12)
+
+Test: tanda `d1210b` (89 fotos), que no se usó para ajustar las reglas ni para entrenar. Se midió una sola vez.
+
+| Vía | Aciertos | A | B | L | O | V | W | Letras equivocadas |
+|---|---|---|---|---|---|---|---|---|
+| Clásica | 86/89 (97 %) | 15/15 | 16/16 | 13/13 | 17/17 | 9/12 | 16/16 | 3 (V → W) |
+| Red (`entrenar.ipynb`: train `d1130` + `d1210a`, validación 7 tramos) | 75/89 (84 %) | 6/15 | 16/16 | 13/13 | 17/17 | 12/12 | 11/16 | 0 (14 `?`) |
+
+Versiones anteriores de la red en el mismo test: 45 % (fotos de móvil del 26/11) y 39 % (solo con `d1210a`,
+validando con `d1130`, que no tiene W).
+
+### 10.3 Lo que hemos aprendido
+
+1. **Sin saber quién sale en cada foto no se puede separar por persona**, y entonces el test no mide lo que pasará con
+   una persona nueva. Ahora `herramientas/ajustar_camara.py` pide la persona al arrancar (o `--persona`) y se cambia con
+   la tecla `n`; `grabar_letras.py` e `importar_palabra.py` ya la pedían.
+2. **Muchas fotos seguidas casi iguales no son más datos.** La red llega al 100 % en entrenamiento y no generaliza.
+   Entre foto y foto hay que cambiar algo (distancia, giro, altura) y no hacer más de las que se piden.
+3. **La validación tiene que tener todas las letras** y parecerse al test. Validar con el 30/11 (sin W y con otro
+   encuadre) hizo elegir mal la época y el umbral: 39 % frente a 84 %.
+4. **MediaPipe no encuentra la mano en algunas fotos** (8 de las 15 A del test, mano de lado o lejos). La red ni llega
+   a verlas. `recortar_fotos.py` lista las fotos sin mano: hay que mirarlas y repetirlas en la misma sesión.
+5. **Misma cámara, resolución y encuadre que en la demo** (ELP a 1280 × 720, `docs/CAMARA.md`).
+
+### 10.4 Plan para el dataset final
+
+**Antes de grabar (todos juntos, se apunta aquí y no se cambia):**
+
+1. **Personas**: al menos **8** (las 4 del equipo y otras 4, por ejemplo del equipo de fichas). Cada una con un
+   nombre fijo en minúsculas y sin espacios (`ane`, `xabier`…).
+2. **Reparto por persona**: **test 2 personas** que no se usan para nada más (ni para ajustar reglas, ni para entrenar,
+   ni para elegir umbrales); **validación 1–2 personas**; el resto, **entrenamiento**. Mejor que en test haya alguien
+   que no sea del equipo de visión, como en la demo.
+3. **Las fotos que ya hay** (`d1130`, `d1210a`, `d1210b`, `persona1`–`7`) van a entrenamiento o validación, nunca al test
+   final: ya se han mirado.
+
+**En cada sesión (una persona, una luz; dos sesiones por persona: `dia` y `artificial`):**
+
+| Qué | Herramienta | Cantidad por sesión |
+|---|---|---|
+| Fotos de letras | `python herramientas/ajustar_camara.py 1 --persona <nombre>` (cambiar de persona con `n`) | **10 por letra** (60), cambiando la mano entre foto y foto |
+| Vídeos de letras y de «nada» | `python grabar_letras.py --persona <nombre> --letras A B L O V W nada --segundos 5` | 3 por clase (21) |
+| Palabras | grabar y `python herramientas/importar_palabra.py --palabra <P> --persona <nombre> <vídeo>` | LOBO, BOLA, OLA, VALLA y BLOWAV |
+| Gestos de la cara | vídeo con la cámara de la cara | guiño, inclinar y cerrar los ojos (3 de cada), y 30 s de cara normal hablando y parpadeando (para medir falsos disparos) |
+
+Al acabar cada sesión: `python herramientas/recortar_fotos.py` y `python extraer_recortes.py`, revisar las fotos sin
+mano y los recortes (`resultados_recortes/muestra.jpg`), repetir lo que esté mal, **rellenar el registro** (apartado 7)
+y subir al Drive con los mismos nombres.
+
+**Entrenar y ajustar (solo con entrenamiento y validación):**
+
+1. En `herramientas/entrenar.ipynb`: `PERSONAS_TRAIN`, `PERSONAS_VAL` y `PERSONAS_TEST` con los nombres decididos,
+   `TRAMOS_VAL = []` (ya no hace falta apartar tramos) y `PROVISIONAL = False`. Entran a la vez los recortes de fotos y
+   los de vídeo, y la clase `nada`.
+2. La vía clásica se ajusta (V frente a W, tiempos de la cara) mirando solo entrenamiento y validación.
+
+**Evaluación final (una sola vez, con las 2 personas de test y las dos vías):**
+
+| Prueba | Datos | Medida |
+|---|---|---|
+| Letras en fotos | fotos de test | acierto por letra y matriz de confusión |
+| Letras sueltas en vídeo | vídeos de letras de test | acierto por letra con el estabilizador |
+| Palabras enteras | vídeos de palabras de test | palabras exactas y letras bien |
+| Gestos de la cara | vídeos de cara de test | gestos detectados y falsos disparos por minuto |
+| Por luz | lo mismo, separado en `dia` / `artificial` | diferencia entre luces |
+
+Se usa `herramientas/evaluacion_final.py`, que rechaza modelos provisionales.
