@@ -108,14 +108,15 @@ saca la persona para separar train y test.
 
 ## 6. Dónde se guarda
 
-En local, dentro de `signos_gestos/`. En el Drive del grupo, en una carpeta `dataset_gestos/` con **las mismas
-subcarpetas**, así que basta con copiarlas:
+En local, dentro de `signos_gestos/`. En el Drive del grupo, en `Trabajo_Vision/data/`, con **las mismas
+subcarpetas** que `datos/` (`datos/fotos/` ↔ `data/fotos/`), así que basta con copiarlas:
 
 ```
 dataset_letras/<LETRA>/<persona>_<fecha>.npz    puntos de MediaPipe            → Drive (¿o git? decisión pendiente)
-datos/videos/<LETRA>/<persona>_<fecha>.mp4      vídeo limpio de cada letra     → Drive
-datos/palabras/<PALABRA>/<persona>_<fecha>.mp4  vídeo de cada palabra          → Drive
-datos/fotos/<LETRA>/<persona>_<fecha>.jpg       fotos sueltas de cada letra    → Drive (Trabajo_Vision/Fotos/)
+datos/videos/<LETRA>/<persona>_<fecha>.mp4      vídeo limpio de cada letra     → Drive (todavía no hay)
+datos/palabras/<PALABRA>/<persona>_<fecha>.mp4  vídeo de cada palabra          → Drive (Trabajo_Vision/data/videos/<PALABRA>/)
+datos/fotos/<LETRA>/<persona>_<fecha>.jpg       fotos sueltas de cada letra    → Drive (Trabajo_Vision/data/fotos/<LETRA>/)
+datos/fotos/tramos.csv                          tanda y tramo de cada foto     → Drive (Trabajo_Vision/data/fotos/tramos.csv)
 datos/recortes/<LETRA>/...jpg                   recortes de la mano (red)      → no se sube: se regenera
 datos/recortes_fotos/<LETRA>/...jpg             recortes de las fotos (red)    → no se sube: herramientas/recortar_fotos.py
 ```
@@ -166,7 +167,7 @@ que todo funciona, no para dar resultados en la memoria.
 Resultado: **4 de 7**. Ojo: el vídeo de BOLO, a su resolución original (1080p), daba BOLO; reducido a 720 px da
 BOLOWO. La resolución cambia el resultado, así que conviene grabar el dataset con la misma cámara y resolución que la demo.
 
-Los originales están en el portátil de Keltse. Hay que subirlos al Drive, a `dataset_gestos/datos/palabras/`.
+Están en el Drive, en `Trabajo_Vision/data/videos/<PALABRA>/`.
 
 ---
 
@@ -187,17 +188,17 @@ Los originales están en el portátil de Keltse. Hay que subirlos al Drive, a `d
 
 | Qué | Cuántos | Persona | Dónde |
 |---|---|---|---|
-| Fotos de móvil del 26/11 (4K) | 42 (7 personas × 6 letras) | `persona1` … `persona7` | Drive, `fotos/` |
-| Fotos de la cámara ELP del 30/11 | 107, **sin W** | `d1130` (tanda: no se apuntó quién sale) | `datos/fotos/<LETRA>/` y Drive |
+| Fotos de móvil del 26/11 (4K) | 42 (7 personas × 6 letras) | `persona1` … `persona7` | Drive, `data/fotos/<LETRA>/` |
+| Fotos de la cámara ELP del 30/11 | 107, **sin W** | `d1130` (tanda: no se apuntó quién sale) | `datos/fotos/<LETRA>/` y Drive, `data/fotos/<LETRA>/` |
 | Fotos de la cámara ELP del 10/12, 18:38–18:54 | 182 | `d1210a` (tanda) | ídem |
 | Fotos de la cámara ELP del 10/12, 18:56–18:59 | 89 | `d1210b` (tanda) | ídem |
-| Vídeos de palabras del 10/12 (BOLA, OLA, LOBO; luz de día y artificial) | 6 | `ainhoa` | Drive, `palabras/` |
-| Vídeos de palabras de noviembre | 7 | `desconocido` (apartado 8) | Drive, `palabras/` |
+| Vídeos de palabras del 10/12 (BOLA, OLA, LOBO; luz de día y artificial) | 6 | `ainhoa` | Drive, `data/videos/<PALABRA>/` |
+| Vídeos de palabras de noviembre | 7 | `desconocido` (apartado 8) | Drive, `data/videos/<PALABRA>/` |
 | Vídeos de letras sueltas (`grabar_letras.py`) | — | — | No hay (o no están en el Drive) |
 
 Las fotos de la ELP se llamaban `camara_<fecha>.jpg`. Se renombraron por **tandas** (`d1130`, `d1210a`, `d1210b`)
 porque no se sabe quién sale en cada una; el cambio y el **tramo** de cada foto (ráfaga seguida de una misma letra)
-están en `datos/fotos/tramos.csv`. En el Drive se renombran con el mismo criterio.
+están en `datos/fotos/tramos.csv` (en el Drive, `data/fotos/tramos.csv`). En el Drive ya están renombradas igual.
 
 ### 10.2 Resultados de referencia (12/12)
 
