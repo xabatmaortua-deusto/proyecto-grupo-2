@@ -30,8 +30,8 @@ import numpy as np
 from signos_fichas.calibracion import CalibracionCamara
 
 LADO_ARUCO_MM = 80.0  # lado del marcador, borde negro incluido
-ANCHO_MM = 300.0  # entre los centros de los ArUco 0 y 1 (PROVISIONAL: falta medir)
-FONDO_MM = 250.0  # entre los centros de los ArUco 0 y 2 (PROVISIONAL: falta medir)
+ANCHO_MM = 544.5  # entre los centros de los ArUco 0 y 1 (medido el 10-12)
+FONDO_MM = 340.0  # entre los centros de los ArUco 0 y 2 (medido el 10-12)
 CENTROS_MM = {0: (0.0, 0.0), 1: (ANCHO_MM, 0.0), 2: (0.0, FONDO_MM), 3: (ANCHO_MM, FONDO_MM)}
 
 DETECTOR = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50))
