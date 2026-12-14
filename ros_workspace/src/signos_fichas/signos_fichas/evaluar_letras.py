@@ -10,10 +10,10 @@ Uso:
 """
 
 import argparse
+from collections import Counter
 import glob
 import os
 import time
-from collections import Counter
 
 import cv2
 import numpy as np
@@ -22,7 +22,7 @@ from signos_fichas.letras import reconocer_clasico
 
 
 def evaluar(recortes, reconocer=reconocer_clasico):
-    """recortes: lista de (imagen, letra, giro). Devuelve la matriz {(real, obtenida): n} y los totales."""
+    """recortes: [(imagen, letra, giro)]. Devuelve la matriz {(real, obtenida): n} y totales."""
     matriz, giros_bien, giros_total, tiempo = Counter(), 0, 0, 0.0
     for imagen, letra, giro in recortes:
         for k in range(4):
@@ -34,7 +34,8 @@ def evaluar(recortes, reconocer=reconocer_clasico):
                 giros_total += 1
                 giros_bien += giro_obtenido == (giro - k) % 4
     n = 4 * len(recortes)
-    return {'matriz': matriz, 'n': n, 'letra_bien': sum(v for (r, o), v in matriz.items() if r == o),
+    return {'matriz': matriz, 'n': n,
+            'letra_bien': sum(v for (r, o), v in matriz.items() if r == o),
             'rechazados': sum(v for (_, o), v in matriz.items() if o == '-'),
             'giro_bien': giros_bien, 'giro_total': giros_total, 'ms': 1000 * tiempo / max(n, 1)}
 
@@ -50,7 +51,8 @@ def cargar(carpetas):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('carpetas', nargs='+')
     r = evaluar(cargar(parser.parse_args().carpetas))
     reales = sorted({real for real, _ in r['matriz']})

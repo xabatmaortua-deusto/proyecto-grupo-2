@@ -3,8 +3,8 @@
 import cv2
 import numpy as np
 
-from signos_fichas.bandeja import (calcular_homografia, CENTROS_MM, detectar_aruco, enderezar,
-                                   esquinas_mm, LADO_ARUCO_MM)
+from signos_fichas.bandeja import (ANCHO_MM, calcular_homografia, CENTROS_MM, detectar_aruco,
+                                   enderezar, esquinas_mm, FONDO_MM, LADO_ARUCO_MM)
 from signos_fichas.compuestas import (borrar_fichas, enderezar_foto, falta_alguna_ficha,
                                       pegar_fichas, recortar_fichas, se_ve_la_letra, variar_luz)
 from signos_fichas.deteccion import detectar_clasico, MARGEN_ARUCO_MM, PX_POR_MM
@@ -27,7 +27,7 @@ def test_enderezar_foto_con_un_aruco_rellena_los_que_faltan():
         cv2.fillConvexPoly(imagen, np.int32(tapa.reshape(-1, 2)), (30, 30, 30))
     assert enderezar_foto(imagen) is None
     enderezada = enderezar_foto(imagen, minimo=1)
-    assert enderezada.shape[:2] == (500, 600)
+    assert enderezada.shape[:2] == (round(FONDO_MM * PX_POR_MM), round(ANCHO_MM * PX_POR_MM))
     m = round((LADO_ARUCO_MM / 2 + MARGEN_ARUCO_MM) * PX_POR_MM)
     for i, (cx, cy) in CENTROS_MM.items():
         u, v = round(cx * PX_POR_MM), round(cy * PX_POR_MM)
