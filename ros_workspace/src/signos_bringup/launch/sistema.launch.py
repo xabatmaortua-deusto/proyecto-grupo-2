@@ -14,8 +14,8 @@ Sistema completo (R2): robot 205 (simulado o real), nodos de gestos y fichas, y 
 - gestos:=falso|clasico|dl y fichas:=falso|clasico|dl eligen cada nodo de visión. Con falso se
   lanzan los nodos falsos de este paquete; con clasico o dl, el nodo real con metodo:=clasico|dl.
 - palabra solo se usa con gestos:=falso.
-- El nodo real de fichas (signos_fichas/nodo_fichas) todavía no existe: con fichas:=clasico|dl
-  el launch falla hasta que el Equipo 9 lo añada con ese nombre.
+- Con fichas:=clasico|dl, la cámara de la bandeja se lanza antes, en otra terminal:
+  ros2 launch signos_bringup camara_bandeja.launch.py fps:=10.0 visor:=false
 
 Parte de simulacion.launch.py (robot y nodos falsos) y añade el orquestador, que crea la escena
 de MoveIt, espera a la palabra terminada y la coloca ficha a ficha. Todos leen el mismo mesa.yaml.

@@ -42,7 +42,7 @@ def test_bandeja_dentro_de_la_mesa():
     config = cargar()
     m, b = config["mesa"], config["bandeja"]
     assert -m["ancho"] / 2 <= b["centro"][0] - b["ancho"] / 2 and b["centro"][0] + b["ancho"] / 2 <= m["ancho"] / 2
-    assert m["y_borde"] <= b["centro"][1] - b["fondo"] / 2 and b["centro"][1] + b["fondo"] / 2 <= m["y_borde"] + m["fondo"]
+    assert -(m["y_borde"] + m["fondo"]) <= b["centro"][1] - b["fondo"] / 2 and b["centro"][1] + b["fondo"] / 2 <= -m["y_borde"]
 
 
 def test_sin_fichas():

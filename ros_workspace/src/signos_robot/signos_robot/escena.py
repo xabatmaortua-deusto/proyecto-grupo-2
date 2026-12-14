@@ -18,7 +18,7 @@ def cajas_escena(config: dict, con_fichas: bool = True) -> list:
     z_mesa = mesa["z"]
     cajas = [{
         "id": "mesa",
-        "centro": (0.0, mesa["y_borde"] + mesa["fondo"] / 2, z_mesa - mesa["grosor"] / 2),
+        "centro": (0.0, -(mesa["y_borde"] + mesa["fondo"] / 2), z_mesa - mesa["grosor"] / 2),  # Hacia -Y
         "tamano": (mesa["ancho"], mesa["fondo"], mesa["grosor"]),
         "yaw": 0.0,
     }]

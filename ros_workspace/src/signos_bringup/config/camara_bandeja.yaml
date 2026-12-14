@@ -1,0 +1,21 @@
+image_width: 1920
+image_height: 1080
+camera_name: camara_bandeja
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [1369.697128, 0.0, 997.678832, 0.0, 1372.253646, 464.79785, 0.0, 0.0, 1.0]
+distortion_model: plumb_bob
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [-0.421863, 0.170701, -0.001265, 0.002028, 0.0]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [1050.150373, 0.0, 1023.281704, 0.0, 0.0, 1267.481943, 451.886691, 0.0, 0.0,
+    0.0, 1.0, 0.0]

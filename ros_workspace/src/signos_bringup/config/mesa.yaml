@@ -1,33 +1,35 @@
 # Medidas del montaje, en metros y radianes, en el marco world del robot 205:
 # origen en el centro de la base, z hacia arriba. El robot está sobre una superficie aparte, justo fuera de la mesa
-# (por eso la mesa queda más baja que la base). La mesa empieza a y_borde de la base y se extiende hacia +Y,
-# centrada en X. (por medir) = valor aproximado pendiente de confirmar.
+# (por eso la mesa queda más baja que la base). La mesa empieza a y_borde de la base y se extiende hacia -Y
+# (medido con tf2_echo world tool0 el 10-12), centrada en X. (por medir) = valor aproximado pendiente de confirmar.
 
 mesa:
   z: -0.012           # Superficie de la mesa respecto a la base (medido en el robot real el 23/11)
-  ancho: 0.65         # Eje X
-  fondo: 0.50         # Eje Y
+  ancho: 0.645        # Eje X (medido el 10-12)
+  fondo: 0.505        # Eje Y (medido el 10-12)
   y_borde: 0.07       # Del centro de la base al borde de la mesa más cercano al robot (por medir)
   grosor: 0.03
 
-bandeja:              # Tamaño provisional; en una esquina del lado del robot
-  centro: [-0.18, 0.25]  # (x, y). Separada de la base: más cerca, el brazo se encoge demasiado
-  ancho: 0.18         # Eje X, medida exterior
-  fondo: 0.18         # Eje Y, medida exterior
+bandeja:
+  aruco_0: [-0.252, -0.2193]  # Centro del ArUco 0 en world (B3 el 10-12, y +4,7 mm: desfase medido con 4 fichas)
+  angulo_0_1: 0.0     # Dirección del ArUco 0 al 1 en world: el 1 está en [0.2925, -0.224]
+  centro: [0.1395, -0.4115]  # (x, y) tool0 encima del centro, medido el 10-12
+  ancho: 0.18         # Eje X, medida exterior (en vertical, entre los ArUco 1 y 3)
+  fondo: 0.27         # Eje Y, medida exterior
   grosor_base: 0.001  # Cartulina (por medir)
   altura_bordes: 0.015  # Desde la mesa
   grosor_bordes: 0.001  # Cartulina (por medir)
 
-palabra:              # Zona donde se dejan las fichas, enfrente de la bandeja (por medir)
-  hueco_0: [0.265, 0.25]  # (x, y) del primer hueco, a ~36 cm de la base; el último queda en (0.09, 0.25)
-  separacion: -0.040  # Entre huecos, hacia -X: de izquierda a derecha para quien lee desde enfrente.
+palabra:              # Zona donde se dejan las fichas, a la izquierda de la bandeja (PROVISIONAL: medir en el lab)
+  hueco_0: [-0.22, -0.32]  # (x, y) del primer hueco, a ~39 cm de la base; el último queda en (-0.02, -0.32)
+  separacion: 0.040   # Entre huecos, hacia +X: de izquierda a derecha para quien lee desde el lado lejano (-Y).
                       # Con 30 mm y 35 mm el dedo toca la ficha del hueco anterior al soltar (simulación, 04-12)
-  theta: -1.5708      # Orientación "derecha" de la letra (ver Ficha.msg): parte de arriba hacia el robot (-Y),
+  theta: 1.5708       # Orientación "derecha" de la letra (ver Ficha.msg): parte de arriba hacia el robot (+Y),
                       # para que se lea desde el lado de enfrente
 
 robot:                # Coger y dejar (signos_robot/coger_dejar.py)
-  home: [0.0, -1.5708, -1.5708, -1.5708, 1.5708, 0.0]  # Articulaciones (rad), pinza hacia abajo. Pendiente: fuera de la cámara
-  palabra: [-1.55, -1.5708, -1.5708, -1.5708, 1.5708, 0.0]  # Encima de la palabra (home girando la base)
+  home: [0.0, -1.5708, -1.5708, -1.5708, 1.5708, 0.0]  # Articulaciones (rad), pinza hacia abajo. MEDIR: tool0 en (0.0194, -0.3247)
+  palabra: [-1.55, -1.5708, -1.5708, -1.5708, 1.5708, 0.0]  # Encima de la palabra. MEDIR con la zona nueva
   longitud_pinza: 0.233     # De wrist_3_link a la punta de los dedos cerrados sobre la ficha (medido en el modelo)
   altura_agarre: 0.0015     # Punta de los dedos sobre la superficie al cerrar
   altura_aproximacion: 0.05 # Cuánto por encima se para antes de bajar despacio
@@ -50,13 +52,12 @@ fichas:
   tamano: [0.018, 0.020, 0.005]  # Ancho (lado que coge la pinza), largo, alto
   # Fichas de ejemplo para la simulación: (x, y) del centro y theta (orientación de la letra, ver Ficha.msg)
   simulacion:
-    - {letra: B, x: -0.13, y: 0.20, theta: 0.0}
-    - {letra: O, x: -0.18, y: 0.26, theta: 0.8}
-    - {letra: L, x: -0.23, y: 0.21, theta: -0.5}
-    - {letra: A, x: -0.21, y: 0.31, theta: 1.57}
+    - {letra: B, x: 0.09, y: -0.31, theta: 0.0}
+    - {letra: O, x: 0.14, y: -0.35, theta: 0.8}
+    - {letra: L, x: 0.19, y: -0.32, theta: -0.5}
+    - {letra: A, x: 0.12, y: -0.40, theta: 1.57}
 
 orquestador:          # Máquina de estados del robot (signos_robot/nodo_orquestador.py)
-  n_huecos: 5             # Huecos de la palabra que se usan: de momento el robot solo llega a 5 (del hueco_0 al
-                          # de x = 0.09). Las letras que sobren no se colocan
+  n_huecos: 6             # Huecos de la palabra que se usan. Las letras que sobren no se colocan
   max_intentos: 3         # N: veces que se intenta coger la misma ficha; después se descarta y se busca otra
   espera_reintento: 5.0   # X s: si no hay ninguna ficha de la letra, cada cuánto se vuelve a mirar la bandeja
