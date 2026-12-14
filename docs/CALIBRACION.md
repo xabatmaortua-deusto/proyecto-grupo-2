@@ -216,6 +216,7 @@ Si sale `focus_automatic_continuous`, ponlo a 0 (`v4l2-ctl -d /dev/video0 -c foc
 ## Pendiente
 
 - Calibrar la ELP de verdad y subir `camara_bandeja.yaml`.
-- `bandeja.py` todavía corrige la lente con el `calibracion_camara.json` (k1, k2) de `herramientas/aruco/calibrar.py`.
-  Hay que pasarla a `CalibracionCamara` con este YAML (Mikel).
+- ~~`bandeja.py` todavía corrige la lente con el `calibracion_camara.json` (k1, k2) de `herramientas/aruco/calibrar.py`.
+  Hay que pasarla a `CalibracionCamara` con este YAML (Mikel)~~: hecho el 09-12 (con `alpha = 1`, para no recortar
+  ningún ArUco).
 - Que el nodo de fichas use la misma resolución que la calibración (1920 × 1080).
