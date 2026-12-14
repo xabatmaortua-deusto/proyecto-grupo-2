@@ -1,5 +1,7 @@
 """
-Graba en MP4 la cámara de la bandeja, sin corregir. En el contenedor, con la cámara lanzada:
+Graba en MP4 la cámara de la bandeja, sin corregir.
+
+En el contenedor, con la cámara lanzada:
 
     python3 grabar_video.py ~/ros_workspace/datasets/fichas/crudo/2026-12-10/t1_A_luzlab.mp4
 """
