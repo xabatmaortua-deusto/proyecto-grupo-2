@@ -17,8 +17,8 @@ Los ficheros salen con los nombres y carpetas de siempre, así que el resto de h
     datos/videos/<LETRA>/<persona>_<fecha>.mp4      (vídeo limpio: sin espejo ni dibujos)
     datos/palabras/<PALABRA>/<persona>_<fecha>.mp4
 
-Cada fichero se apunta en datos/sesiones.csv (fichero, persona, luz, tipo, clave, variante, fecha).
-Con ese registro:
+Cada fichero se apunta en datos/sesiones/<persona>.csv (fichero, persona, luz, tipo, clave,
+variante, fecha). Uno por persona, para que al subirlos al Drive nadie pise el de otro. Con él:
     - se sabe qué luz tiene cada fichero sin cambiar los nombres;
     - si se cierra a medias, al volver a lanzarlo con la misma persona y luz sigue donde se quedó;
     - con la r se borra lo último (fichero y fila) y se repite.
@@ -52,7 +52,7 @@ sys.path.insert(0, CARPETA_HERRAMIENTAS)
 from ajustar_camara import abrir_camara, ajustar, escribir, limpiar_persona  # noqa: E402
 
 CARPETA_DATOS = os.path.join(CARPETA_PAQUETE, 'datos')
-REGISTRO = os.path.join(CARPETA_DATOS, 'sesiones.csv')
+CARPETA_REGISTROS = os.path.join(CARPETA_DATOS, 'sesiones')
 CAMPOS = ['fichero', 'persona', 'luz', 'tipo', 'clave', 'variante', 'fecha']
 
 LETRAS = ['A', 'B', 'L', 'O', 'V', 'W']
@@ -109,17 +109,20 @@ def construir_plan(palabras):
     return plan
 
 
-def leer_registro(ruta=None):
-    """Filas de datos/sesiones.csv (lista vacía si todavía no existe)."""
-    ruta = ruta or REGISTRO
+def ruta_registro(persona):
+    """datos/sesiones/<persona>.csv."""
+    return os.path.join(CARPETA_REGISTROS, persona + '.csv')
+
+
+def leer_registro(ruta):
+    """Filas del registro (lista vacía si todavía no existe)."""
     if not os.path.exists(ruta):
         return []
     with open(ruta, newline='', encoding='utf-8') as f:
         return list(csv.DictReader(f))
 
 
-def escribir_registro(filas, ruta=None):
-    ruta = ruta or REGISTRO
+def escribir_registro(filas, ruta):
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta, 'w', newline='', encoding='utf-8') as f:
         escritor = csv.DictWriter(f, fieldnames=CAMPOS)
@@ -159,24 +162,24 @@ def ruta_nueva(tipo, clave, persona, extension):
 
 
 def anotar(ruta, persona, luz, paso):
-    """Añade el fichero recién guardado al registro."""
-    filas = leer_registro()
+    """Añade el fichero recién guardado al registro de la persona."""
+    filas = leer_registro(ruta_registro(persona))
     filas.append({'fichero': os.path.relpath(ruta, CARPETA_PAQUETE).replace(os.sep, '/'),
                   'persona': persona, 'luz': luz, 'tipo': paso[0], 'clave': paso[1],
                   'variante': paso[2], 'fecha': time.strftime('%Y-%m-%d %H:%M:%S')})
-    escribir_registro(filas)
+    escribir_registro(filas, ruta_registro(persona))
 
 
 def deshacer_ultimo(persona, luz):
     """Borra el último fichero de esta persona y luz (y su fila). Devuelve su ruta o None."""
-    filas = leer_registro()
+    filas = leer_registro(ruta_registro(persona))
     for i in range(len(filas) - 1, -1, -1):
         if filas[i]['persona'] == persona and filas[i]['luz'] == luz:
             fila = filas.pop(i)
             ruta = os.path.join(CARPETA_PAQUETE, *fila['fichero'].split('/'))
             if os.path.exists(ruta):
                 os.remove(ruta)
-            escribir_registro(filas)
+            escribir_registro(filas, ruta_registro(persona))
             return fila['fichero']
     return None
 
@@ -224,7 +227,7 @@ def main():
     if not persona or palabras is None:
         raise SystemExit(f'{persona!r} no tiene palabras asignadas: usa --palabras LOBO BOLA ...')
     plan = construir_plan(palabras)
-    faltan = pendientes(plan, leer_registro(), persona, args.luz)
+    faltan = pendientes(plan, leer_registro(ruta_registro(persona)), persona, args.luz)
     print(f'{persona}, luz {args.luz}: faltan {len(faltan)} de {len(plan)} pasos')
 
     cap = abrir_camara(args.camara)
@@ -296,14 +299,15 @@ def main():
             elif tecla == ord('r'):
                 borrado = deshacer_ultimo(persona, args.luz)
                 print(f'  borrado {borrado}: se repite' if borrado else '  no hay nada que borrar')
-                faltan = pendientes(plan, leer_registro(), persona, args.luz)
+                faltan = pendientes(plan, leer_registro(ruta_registro(persona)), persona,
+                                    args.luz)
             else:
                 ajustar(tecla, cap)
 
     cap.release()
     cv2.destroyAllWindows()
     print(f'{persona}, luz {args.luz}: faltan {len(faltan)} de {len(plan)} pasos')
-    print(f'Registro: {REGISTRO}')
+    print(f'Registro: {ruta_registro(persona)}')
 
 
 if __name__ == '__main__':

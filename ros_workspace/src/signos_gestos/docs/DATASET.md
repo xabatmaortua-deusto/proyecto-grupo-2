@@ -113,10 +113,11 @@ subcarpetas** que `datos/` (`datos/fotos/` ↔ `data/fotos/`), así que basta co
 
 ```
 dataset_letras/<LETRA>/<persona>_<fecha>.npz    puntos de MediaPipe            → Drive (¿o git? decisión pendiente)
-datos/videos/<LETRA>/<persona>_<fecha>.mp4      vídeo limpio de cada letra     → Drive (todavía no hay)
-datos/palabras/<PALABRA>/<persona>_<fecha>.mp4  vídeo de cada palabra          → Drive (Trabajo_Vision/data/videos/<PALABRA>/)
+datos/videos/<LETRA>/<persona>_<fecha>.mp4      vídeo limpio de cada letra     → Drive (Trabajo_Vision/data/videos/<LETRA>/)
+datos/palabras/<PALABRA>/<persona>_<fecha>.mp4  vídeo de cada palabra          → Drive (Trabajo_Vision/data/palabras/<PALABRA>/)
 datos/fotos/<LETRA>/<persona>_<fecha>.jpg       fotos sueltas de cada letra    → Drive (Trabajo_Vision/data/fotos/<LETRA>/)
 datos/fotos/tramos.csv                          tanda y tramo de cada foto     → Drive (Trabajo_Vision/data/fotos/tramos.csv)
+datos/sesiones/<persona>.csv                    luz y variación de cada fichero → Drive (Trabajo_Vision/data/sesiones/)
 datos/recortes/<LETRA>/...jpg                   recortes de la mano (red)      → no se sube: se regenera
 datos/recortes_fotos/<LETRA>/...jpg             recortes de las fotos (red)    → no se sube: herramientas/recortar_fotos.py
 ```
@@ -167,7 +168,7 @@ que todo funciona, no para dar resultados en la memoria.
 Resultado: **4 de 7**. Ojo: el vídeo de BOLO, a su resolución original (1080p), daba BOLO; reducido a 720 px da
 BOLOWO. La resolución cambia el resultado, así que conviene grabar el dataset con la misma cámara y resolución que la demo.
 
-Están en el Drive, en `Trabajo_Vision/data/videos/<PALABRA>/`.
+Están en el Drive, en `Trabajo_Vision/data/palabras/<PALABRA>/`.
 
 ---
 
@@ -291,7 +292,7 @@ Cada palabra la graban 2 o 3 personas, y cada una en las dos luces.
 
 | Persona | Palabras |
 |---|---|
-| Ainhoa | VALLA, BLOWAV (BOLA, OLA y LOBO ya están grabadas el 10/12: se importan con `importar_palabra.py`) |
+| Ainhoa | VALLA, BLOWAV (BOLA, OLA y LOBO ya están grabadas el 10/12, en `data/palabras/`) |
 | Ane | LOBO, OLA, BLOWAV |
 | Keltse | BOLA, VALLA, BLOWAV |
 | Xabier | LOBO, BOLA, VALLA |
@@ -309,7 +310,7 @@ python herramientas/sesion_dataset.py --persona ane --luz artificial
 - `ESPACIO`: hace la foto (cuenta atrás de 2 s) o graba el vídeo. En las palabras, un segundo `ESPACIO` termina la grabación.
 - `r`: borra lo último y lo vuelve a pedir. `q`: sale; al volver a lanzar la sesión con la misma persona y luz,
   sigue donde se quedó.
-- Cada fichero se apunta en `datos/sesiones.csv` (persona, luz, tipo, letra o palabra, variación). Así se sabe
+- Cada fichero se apunta en `datos/sesiones/<persona>.csv` (persona, luz, tipo, letra o palabra, variación). Así se sabe
   la luz de cada fichero sin cambiar los nombres.
 
 ```bash
@@ -323,7 +324,7 @@ python extraer_recortes.py
 
 4. Se **revisan** los vídeos que `puntos_videos.py` marque como «para revisar» y `resultados_recortes/muestra.jpg`.
    Lo que esté mal se repite con la herramienta.
-5. Se **sube al Drive** `datos/` con las mismas carpetas, **incluido `datos/sesiones.csv`**, y se rellena el registro
+5. Se **sube al Drive** `datos/` con las mismas carpetas, **incluido `datos/sesiones/<persona>.csv`**, y se rellena el registro
    (apartado 7).
 
 ### 11.4 Lo que ya teníamos
@@ -334,7 +335,7 @@ No se empieza de cero: lo grabado antes se aprovecha, pero **solo para entrenami
 |---|---|
 | Fotos `d1130`, `d1210a`, `d1210b` | Entrenamiento. Son tandas y no personas, así que no se pueden separar por persona. Además, ya se han usado para ajustar la vía clásica |
 | Fotos `persona1`–`7` (26/11) | Entrenamiento o validación (fondo blanco, webcam) |
-| Palabras de Ainhoa (10/12) | Se importan como `ainhoa` con `importar_palabra.py` y cuentan como las suyas de BOLA, OLA y LOBO |
+| Palabras de Ainhoa (10/12) | Ya están como `data/palabras/<PALABRA>/ainhoa_<fecha>.mp4`, con la luz en `data/sesiones/ainhoa.csv`. Cuentan como las suyas de BOLA, OLA y LOBO |
 | Vídeos «desconocido» de noviembre | Solo entrenamiento, y solo si se identifica la letra; si no, se dejan fuera |
 
 El **test final** sale solo de las sesiones nuevas de las personas de test (apartado 10.4). Ninguna foto antigua va
