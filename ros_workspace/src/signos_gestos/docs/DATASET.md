@@ -5,7 +5,7 @@ Equipo 4 (gestos): Ainhoa, Ane, Keltse y Xabier.
 Qué tenemos que grabar, cómo y dónde se guarda, para que **una sola tanda de grabaciones sirva a las dos vías**
 (clásica y deep learning) y a la evaluación común (`comun/evaluar.py`).
 
-> Es el frente F1 de [REPARTO_TAREAS.md](../REPARTO_TAREAS.md): graban todos y coordina Ainhoa. Antes de grabar, la revisamos juntos y se cambia aquí lo que haga falta.
+> Qué graba cada persona y con qué herramienta: **apartado 11** (sesiones guiadas, desde el 14/12).
 
 ---
 
@@ -113,10 +113,11 @@ subcarpetas** que `datos/` (`datos/fotos/` ↔ `data/fotos/`), así que basta co
 
 ```
 dataset_letras/<LETRA>/<persona>_<fecha>.npz    puntos de MediaPipe            → Drive (¿o git? decisión pendiente)
-datos/videos/<LETRA>/<persona>_<fecha>.mp4      vídeo limpio de cada letra     → Drive (todavía no hay)
-datos/palabras/<PALABRA>/<persona>_<fecha>.mp4  vídeo de cada palabra          → Drive (Trabajo_Vision/data/videos/<PALABRA>/)
+datos/videos/<LETRA>/<persona>_<fecha>.mp4      vídeo limpio de cada letra     → Drive (Trabajo_Vision/data/videos/<LETRA>/)
+datos/palabras/<PALABRA>/<persona>_<fecha>.mp4  vídeo de cada palabra          → Drive (Trabajo_Vision/data/palabras/<PALABRA>/)
 datos/fotos/<LETRA>/<persona>_<fecha>.jpg       fotos sueltas de cada letra    → Drive (Trabajo_Vision/data/fotos/<LETRA>/)
 datos/fotos/tramos.csv                          tanda y tramo de cada foto     → Drive (Trabajo_Vision/data/fotos/tramos.csv)
+datos/sesiones/<persona>.csv                    luz y variación de cada fichero → Drive (Trabajo_Vision/data/sesiones/)
 datos/recortes/<LETRA>/...jpg                   recortes de la mano (red)      → no se sube: se regenera
 datos/recortes_fotos/<LETRA>/...jpg             recortes de las fotos (red)    → no se sube: herramientas/recortar_fotos.py
 ```
@@ -167,7 +168,7 @@ que todo funciona, no para dar resultados en la memoria.
 Resultado: **4 de 7**. Ojo: el vídeo de BOLO, a su resolución original (1080p), daba BOLO; reducido a 720 px da
 BOLOWO. La resolución cambia el resultado, así que conviene grabar el dataset con la misma cámara y resolución que la demo.
 
-Están en el Drive, en `Trabajo_Vision/data/videos/<PALABRA>/`.
+Están en el Drive, en `Trabajo_Vision/data/palabras/<PALABRA>/`.
 
 ---
 
@@ -268,3 +269,74 @@ y subir al Drive con los mismos nombres.
 | Por luz | lo mismo, separado en `dia` / `artificial` | diferencia entre luces |
 
 Se usa `herramientas/evaluacion_final.py`, que rechaza modelos provisionales.
+
+---
+
+## 11. Sesiones guiadas: qué graba cada persona (desde el 14/12)
+
+Para que el dataset salga ordenado y sin errores de etiqueta, las sesiones se graban con
+`herramientas/sesion_dataset.py`. La herramienta pide los pasos uno a uno, así que nadie elige la letra a mano.
+Cada persona hace **dos sesiones**, una con **`dia`** y otra con **`artificial`**, de unos 15–20 min cada una.
+
+### 11.1 Qué hay en cada sesión
+
+| Qué | Cantidad | Variaciones (las dice la pantalla) |
+|---|---|---|
+| Fotos de letras | 10 por letra × 6 = **60** | centro, más cerca, más lejos, izquierda, derecha, arriba, abajo, muñeca girada a la izquierda y a la derecha, natural |
+| Vídeos de letras (5 s) | 3 por clase × 7 (A B L O V W `nada`) = **21** | las 3 grabaciones del apartado 4.1 |
+| Palabras | las de la tabla 11.2 | brazos bajados al empezar y al acabar (apartado 4.2) |
+
+### 11.2 Reparto de palabras
+
+Cada palabra la graban 2 o 3 personas, y cada una en las dos luces.
+
+| Persona | Palabras |
+|---|---|
+| Ainhoa | VALLA, BLOWAV (BOLA, OLA y LOBO ya están grabadas el 10/12, en `data/palabras/`) |
+| Ane | LOBO, OLA, BLOWAV |
+| Keltse | BOLA, VALLA, BLOWAV |
+| Xabier | LOBO, BOLA, VALLA |
+
+Una persona de fuera del equipo graba lo mismo, con las palabras que se le asignen: `--palabras LOBO BOLA`.
+
+### 11.3 Paso a paso
+
+```powershell
+# 1. En Windows (ve la cámara ELP; solo hace falta OpenCV). Una vez por luz:
+python herramientas/sesion_dataset.py --persona ane --luz dia
+python herramientas/sesion_dataset.py --persona ane --luz artificial
+```
+
+- `ESPACIO`: hace la foto (cuenta atrás de 2 s) o graba el vídeo. En las palabras, un segundo `ESPACIO` termina la grabación.
+- `r`: borra lo último y lo vuelve a pedir. `q`: sale; al volver a lanzar la sesión con la misma persona y luz,
+  sigue donde se quedó.
+- Cada fichero se apunta en `datos/sesiones/<persona>.csv` (persona, luz, tipo, letra o palabra, variación). Así se sabe
+  la luz de cada fichero sin cambiar los nombres.
+
+```bash
+# 2. Donde esté MediaPipe (pip install -r requirements.txt): puntos de los vídeos de letras,
+#    con el mismo nombre que el vídeo (dataset_letras/<LETRA>/<id>.npz)
+python herramientas/puntos_videos.py
+# 3. Recortes para la red y revisión, como en el apartado 10.4
+python herramientas/recortar_fotos.py
+python extraer_recortes.py
+```
+
+4. Se **revisan** los vídeos que `puntos_videos.py` marque como «para revisar» y `resultados_recortes/muestra.jpg`.
+   Lo que esté mal se repite con la herramienta.
+5. Se **sube al Drive** `datos/` con las mismas carpetas, **incluido `datos/sesiones/<persona>.csv`**, y se rellena el registro
+   (apartado 7).
+
+### 11.4 Lo que ya teníamos
+
+No se empieza de cero: lo grabado antes se aprovecha, pero **solo para entrenamiento o validación**.
+
+| Qué | Para qué sirve |
+|---|---|
+| Fotos `d1130`, `d1210a`, `d1210b` | Entrenamiento. Son tandas y no personas, así que no se pueden separar por persona. Además, ya se han usado para ajustar la vía clásica |
+| Fotos `persona1`–`7` (26/11) | Entrenamiento o validación (fondo blanco, webcam) |
+| Palabras de Ainhoa (10/12) | Ya están como `data/palabras/<PALABRA>/ainhoa_<fecha>.mp4`, con la luz en `data/sesiones/ainhoa.csv`. Cuentan como las suyas de BOLA, OLA y LOBO |
+| Vídeos «desconocido» de noviembre | Solo entrenamiento, y solo si se identifica la letra; si no, se dejan fuera |
+
+El **test final** sale solo de las sesiones nuevas de las personas de test (apartado 10.4). Ninguna foto antigua va
+al test.
