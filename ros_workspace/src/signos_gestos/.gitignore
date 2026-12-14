@@ -1,0 +1,14 @@
+# Modelos entrenados y MediaPipe
+*.pt
+*.pth
+*.task
+
+# Datos y resultados
+datos/
+datos_recortados/
+resultados_*/
+
+# Python
+__pycache__/
+*.pyc
+.venv*/

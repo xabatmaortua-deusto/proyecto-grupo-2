@@ -1,0 +1,8 @@
+# Dependencias del reconocimiento de gestos mediante Deep Learning
+opencv-contrib-python
+mediapipe
+numpy
+torch
+torchvision
+Pillow
+pytest
