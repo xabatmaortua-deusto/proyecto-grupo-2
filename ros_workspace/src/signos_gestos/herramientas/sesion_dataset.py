@@ -99,6 +99,15 @@ PALABRAS = {
 }
 
 
+def fps_valido(fps):
+    """Los fps que da la cámara, o 30 si no los sabe.
+
+    Con DirectShow la ELP devuelve -1, y VideoWriter con fps negativos no se abre: quedaba
+    un vídeo de 0 bytes.
+    """
+    return fps if fps and fps > 0 else 30.0
+
+
 def construir_plan(palabras):
     """Todos los pasos de una sesión, en orden: lista de (tipo, clave, variante)."""
     plan = [('foto', letra, v) for letra in LETRAS for v in VARIANTES_FOTO]
@@ -233,7 +242,7 @@ def main():
     cap = abrir_camara(args.camara)
     if not cap.isOpened():
         raise SystemExit(f'No se pudo abrir la cámara {args.camara}')
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    fps = fps_valido(cap.get(cv2.CAP_PROP_FPS))
     cv2.namedWindow('Sesion dataset', cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
     estado, t_estado, escritor, ruta = 'espera', 0.0, None, None
 
@@ -256,6 +265,9 @@ def main():
                 ruta = ruta_nueva(*paso[:2], persona, '.mp4')
                 escritor = cv2.VideoWriter(ruta, cv2.VideoWriter_fourcc(*'mp4v'), fps,
                                            frame.shape[1::-1])
+                if not escritor.isOpened():              # sin esto quedaban vídeos de 0 bytes
+                    os.remove(ruta)
+                    raise SystemExit(f'No se pudo crear el vídeo {ruta} (fps={fps})')
                 estado, t_estado = 'graba', ahora
         if estado == 'graba':
             escritor.write(frame)                                # el fotograma limpio

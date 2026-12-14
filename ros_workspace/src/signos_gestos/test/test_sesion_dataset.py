@@ -3,7 +3,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'herramientas'))
-from sesion_dataset import PALABRAS, construir_plan, leer_registro, pendientes  # noqa: E402
+from sesion_dataset import (PALABRAS, construir_plan, fps_valido, leer_registro,  # noqa: E402
+                            pendientes)
 
 
 def test_plan_tiene_60_fotos_21_videos_y_las_palabras():
@@ -31,3 +32,8 @@ def test_pendientes_sigue_donde_se_quedo_y_separa_por_persona_y_luz():
 
 def test_registro_que_no_existe_esta_vacio(tmp_path):
     assert leer_registro(str(tmp_path / 'no_existe.csv')) == []
+
+
+def test_fps_valido_corrige_los_de_directshow():
+    """La ELP con DirectShow da -1: con eso VideoWriter no graba nada."""
+    assert fps_valido(-1.0) == 30.0 and fps_valido(0) == 30.0 and fps_valido(25.0) == 25.0
