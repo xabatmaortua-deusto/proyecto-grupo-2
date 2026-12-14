@@ -33,12 +33,8 @@ METODOS = ('clasico', 'dl')
 
 
 def reconocedor(metodo):
-    """
-    Devuelve la función de letras del método (letras.reconocer_clasico o letras.reconocer_dl).
-
-    Mientras no exista reconocer_dl, el método DL usa el reconocimiento clásico de letras.
-    """
-    return getattr(letras, f'reconocer_{metodo}', letras.reconocer_clasico)
+    """Devuelve la función de letras del método: letras.reconocer_clasico o reconocer_dl."""
+    return getattr(letras, f'reconocer_{metodo}')
 
 
 def procesar(imagen, metodo='clasico', calibracion=None, px_por_mm=PX_POR_MM):
