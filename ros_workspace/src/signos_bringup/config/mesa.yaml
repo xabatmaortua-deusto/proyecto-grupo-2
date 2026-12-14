@@ -11,7 +11,7 @@ mesa:
   grosor: 0.03
 
 bandeja:
-  aruco_0: [-0.252, -0.224]  # Centro del ArUco 0 en world (tool0 encima, medido el 10-12)
+  aruco_0: [-0.252, -0.2193]  # Centro del ArUco 0 en world (B3 el 10-12, y +4,7 mm: desfase medido con 4 fichas)
   angulo_0_1: 0.0     # Dirección del ArUco 0 al 1 en world: el 1 está en [0.2925, -0.224]
   centro: [0.1395, -0.4115]  # (x, y) tool0 encima del centro, medido el 10-12
   ancho: 0.18         # Eje X, medida exterior (en vertical, entre los ArUco 1 y 3)
