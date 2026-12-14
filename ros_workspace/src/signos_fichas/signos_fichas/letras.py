@@ -10,7 +10,12 @@ Giro: se compara la letra en sus 4 giros con una plantilla de la letra derecha (
 gana el que más se parece. La O es simétrica: su giro no se puede saber y se devuelve 0.
 Letras fuera del alcance: la E (3 cortes) y la C (se parece poco a la V) se rechazan; la D pasa
 por O y la M por W.
+
+DL: clasificador YOLO con una clase por letra y giro (A0..W3), O y 'otra'. Se entrena con
+herramientas/fichas/dataset_letras.py.
 """
+
+import os
 
 import cv2
 import numpy as np
@@ -19,10 +24,28 @@ LADO = 32  # px del cuadrado donde se comparan letra y plantilla
 AGUJERO_MIN = 0.02  # un agujero ocupa al menos esto del rectángulo de la letra
 AGUJERO_O = 0.25  # el de la O ocupa ~50 % y el de la A ~8 % (vídeos del 26-11)
 PARECIDO_MIN = 0.27  # IoU con la plantilla: las letras reales dan >= 0.27 y la C ~0.2
+MODELO_DL = os.path.expanduser('~/ros_workspace/modelos/letras_dl.pt')
+CONFIANZA_MIN_DL = 0.5
+
+_modelo_dl = None
+
+
+def reconocer_dl(recorte, modelo=MODELO_DL):
+    """Igual que reconocer_clasico, con el clasificador YOLO. confianza: la del clasificador."""
+    global _modelo_dl
+    if _modelo_dl is None:
+        from ultralytics import YOLO  # solo hace falta con el método DL
+        _modelo_dl = YOLO(modelo)
+    probs = _modelo_dl.predict(recorte, verbose=False)[0].probs
+    clase, confianza = _modelo_dl.names[probs.top1], float(probs.top1conf)
+    if clase == 'otra' or confianza < CONFIANZA_MIN_DL:
+        return '', 0, 0.0
+    return clase[0], int(clase[1:] or 0), confianza  # 'A2' -> ('A', 2), 'O' -> ('O', 0)
 
 
 def reconocer_clasico(recorte):
-    """Devuelve (letra, giro, confianza), o ('', 0, 0.0) si no es una letra conocida.
+    """
+    Devuelve (letra, giro, confianza), o ('', 0, 0.0) si no es una letra conocida.
 
     giro: np.rot90(recorte, giro) deja la letra derecha. confianza: 1.0 si la regla es clara.
     """
@@ -33,7 +56,8 @@ def reconocer_clasico(recorte):
 
 
 def letra_clasico(recorte):
-    """Devuelve (letra, giro, parecido): la letra, el giro k que la deja derecha y su IoU con la plantilla.
+    """
+    Devuelve (letra, giro, parecido): letra, giro k que la deja derecha e IoU con la plantilla.
 
     Si no encuentra una letra conocida devuelve ('', 0, 0.0).
     """
@@ -66,7 +90,7 @@ def _letra(mascara):
 
 
 def _parecidos(mascara, letra):
-    """IoU de la letra en sus 4 giros con la plantilla de `letra` derecha."""
+    """Parecido (IoU) de la letra en sus 4 giros con la plantilla de `letra` derecha."""
     plantilla = normalizar(plantilla_letra(letra))
     return [iou(np.rot90(mascara, k), plantilla) for k in range(4)]
 
@@ -82,7 +106,8 @@ def agujeros(mascara):
 
 
 def cortes(mascara):
-    """Trazos que corta una línea horizontal a media altura, en el giro donde corta más.
+    """
+    Trazos que corta una línea horizontal a media altura, en el giro donde corta más.
 
     Se toma la mediana de las filas entre el 30 y el 60 % de la altura de la letra.
     """
@@ -106,7 +131,8 @@ def mascara_letra(recorte):
     """
     gris = cv2.cvtColor(recorte, cv2.COLOR_BGR2GRAY)
     k = max(3, min(gris.shape) // 4) | 1  # más ancho que el trazo
-    trazos = cv2.morphologyEx(gris, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    elipse = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    trazos = cv2.morphologyEx(gris, cv2.MORPH_BLACKHAT, elipse)
     _, oscuro = cv2.threshold(trazos, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     n, etiquetas, stats, _ = cv2.connectedComponentsWithStats(oscuro)
     alto, ancho = oscuro.shape

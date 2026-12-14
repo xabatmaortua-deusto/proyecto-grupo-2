@@ -22,9 +22,8 @@ def test_metodo_desconocido():
         cadena.procesar(np.zeros((480, 640, 3), np.uint8), 'otro')
 
 
-def test_mientras_no_haya_reconocer_dl_el_dl_usa_el_clasico():
-    esperado = getattr(letras, 'reconocer_dl', letras.reconocer_clasico)
-    assert cadena.reconocedor('dl') is esperado
+def test_reconocedor_de_cada_metodo():
+    assert cadena.reconocedor('dl') is letras.reconocer_dl
     assert cadena.reconocedor('clasico') is letras.reconocer_clasico
 
 
