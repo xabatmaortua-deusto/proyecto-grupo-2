@@ -102,6 +102,7 @@ Las teclas solo funcionan si la ventana de la cámara está seleccionada. Si no 
 | `1` … `6` | Elige la letra real de las fotos: **1 A · 2 B · 3 L · 4 O · 5 V · 6 W** (sale también en la tabla de la ventana) |
 | `0` | Sin letra: las fotos son de prueba (es lo que hay al arrancar) |
 | `f` | Guarda una foto, sin las anotaciones (apartado 7) |
+| `n` | Cambia de persona: se escribe el nombre en la terminal (apartado 7) |
 | `e` / `E` | Baja / sube la exposición (escala de Windows: −6 = 1/64 s, −5 = 1/32 s, −4 = 1/16 s) |
 | `g` / `G` | Baja / sube la ganancia |
 | `b` / `B` | Balance de blancos −100 K / +100 K |
@@ -183,20 +184,23 @@ real, en la carpeta del dataset. No hay que renombrar ni mover nada.
 
 | Letra elegida | Dónde va la foto al pulsar `f` | Para qué |
 |---|---|---|
-| `1` … `6` (A … W) | `datos/fotos/<LETRA>/camara_<fecha>.jpg` | Dataset |
-| `0` (al arrancar) | `herramientas/fotos_camara/camara_<fecha>.jpg` | Pruebas mientras se ajusta |
+| `1` … `6` (A … W) | `datos/fotos/<LETRA>/<persona>_<fecha>.jpg` | Dataset |
+| `0` (al arrancar) | `herramientas/fotos_camara/<persona>_<fecha>.jpg` | Pruebas mientras se ajusta |
 
 - La **carpeta es la etiqueta**: una foto en `datos/fotos/V/` es una V. Es el mismo formato que las fotos del 26/11, así
   que `comun/evaluar.py` y `herramientas/analisis_medidas.ipynb` las leen sin cambiar nada.
-- **No se apunta quién sale**: todas empiezan por `camara_`. Esos programas toman como persona lo que va antes del
-  primer `_`, y «camara» no es ninguna persona de test, así que estas fotos quedan siempre en **entrenamiento**.
-  Las de test siguen siendo `persona6` y `persona7`.
+- **Cada foto lleva quién sale**: al arrancar, la herramienta pregunta el nombre en la terminal (o se da con
+  `--persona ane`), y se cambia con la tecla **`n`** cuando se pone otra persona. El nombre se guarda en minúsculas,
+  sin tildes ni espacios (`Ane Aizpuru` → `aneaizpuru`), y sale en verde en la ventana. Esos programas toman como
+  persona lo que va antes del primer `_`, y con ella se separan entrenamiento, validación y test.
+- Las fotos del 30/11 y del 10/12 se hicieron antes de esto y empezaban por `camara_`. Se renombraron por tandas
+  (`d1130`, `d1210a`, `d1210b`) porque no se sabe quién sale en cada una; el cambio está en `datos/fotos/tramos.csv`.
 - Se guarda la **imagen tal cual**, sin anotaciones. En la terminal se escribe la ruta y los valores de la cámara.
 - Si se hacen dos fotos en el mismo segundo, la segunda acaba en `-2`: no se sobrescribe ninguna.
 
 ### Orden para cada letra
 
-**Primero se elige la letra, después se hace el signo y al final la foto.** La letra elegida se queda puesta hasta que
+**Antes de que empiece cada persona, pulsa `n` y escribe su nombre** (la primera vez ya lo pregunta al arrancar). **Primero se elige la letra, después se hace el signo y al final la foto.** La letra elegida se queda puesta hasta que
 se cambia, así que se puede hacer varias fotos seguidas de la misma letra.
 
 1. **Pulsa el número de la letra** (mira la tabla de abajo a la derecha). Comprueba que esa casilla sale en **verde**
@@ -207,7 +211,7 @@ se cambia, así que se puede hacer varias fotos seguidas de la misma letra.
    - No hay rojo en la mano.
    - Si `reconoce:` no coincide con `letra real:`, la foto **se hace igualmente**: el dataset tiene que tener también
      los casos que la vía clásica falla. Solo se repite si el signo está mal hecho o la mano sale cortada.
-4. **Pulsa `f`** sin mover la mano. En la terminal sale `Guardada ...\datos\fotos\<LETRA>\camara_<fecha>.jpg`.
+4. **Pulsa `f`** sin mover la mano. En la terminal sale `Guardada ...\datos\fotos\<LETRA>\<persona>_<fecha>.jpg`.
 5. Cambia un poco la mano (algo más cerca o lejos, un poco girada) y repite los pasos 2–4 para tener variedad.
 6. **Antes de pasar a otra letra, pulsa su número.** Si no, las fotos se guardan en la carpeta de la letra anterior.
 

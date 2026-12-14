@@ -9,12 +9,13 @@ ganancia y el balance de blancos con el teclado y ver el efecto al momento.
 
 También sirve para hacer fotos etiquetadas para el dataset: se elige la letra real con los números
 (la tabla de abajo a la derecha de la ventana dice qué número es cada letra) y cada foto se guarda
-en datos/fotos/<LETRA>/camara_<fecha>.jpg, el mismo formato que las fotos del 26/11.
+en datos/fotos/<LETRA>/<persona>_<fecha>.jpg, el mismo formato que las fotos del 26/11. La persona
+se pide al arrancar y se cambia con la n: así se puede separar por persona al entrenar y evaluar.
 Las instrucciones completas están en docs/CAMARA.md.
 
 Uso
 ---
-    python herramientas/ajustar_camara.py [numero_camara]      (por defecto, 1)
+    python herramientas/ajustar_camara.py [numero_camara] [--persona NOMBRE]   (cámara 1 por defecto)
 
 En Windows se puede ejecutar sobre el repo clonado en WSL:
     python \\wsl.localhost\Ubuntu-24.04\home\<usuario>\proyecto-grupo-2\...\ajustar_camara.py 1
@@ -24,6 +25,7 @@ Teclas (con la ventana seleccionada)
     1 ... 6 letra real de las fotos: 1 A, 2 B, 3 L, 4 O, 5 V, 6 W
     0       sin letra: las fotos son de prueba y van a herramientas/fotos_camara/
     f       guarda una foto, sin anotaciones
+    n       cambia de persona (se escribe el nombre en la terminal)
     e / E   exposición - / +   (escala de Windows: -6 = 1/64 s, -5 = 1/32 s, -4 = 1/16 s)
     g / G   ganancia - / +
     b / B   balance de blancos - / + (100 K)
@@ -38,6 +40,7 @@ import argparse
 import os
 import sys
 import time
+import unicodedata
 
 import cv2
 import numpy as np
@@ -57,9 +60,8 @@ UMBRAL_QUEMADO = 250                 # un píxel está quemado si su canal más 
 LETRAS = ['A', 'B', 'L', 'O', 'V', 'W']   # la tecla 1 es LETRAS[0], la 2 es LETRAS[1]...
 CARPETA_DATASET = os.path.join(CARPETA_PAQUETE, 'datos', 'fotos')
 CARPETA_PRUEBAS = os.path.join(CARPETA_HERRAMIENTAS, 'fotos_camara')
-# Lo que va antes del primer «_» es la persona para evaluar.py y el cuaderno de análisis.
-# «camara» no es ninguna persona de test, así que estas fotos quedan en entrenamiento.
-PREFIJO = 'camara'
+# Lo que va antes del primer «_» del nombre de la foto es la persona para evaluar.py, el cuaderno
+# de análisis y entrenar.ipynb: con ella se separan entrenamiento, validación y test.
 EN_WINDOWS = sys.platform.startswith('win')
 NOMBRE_VENTANA = 'ELP (q para salir)'
 
@@ -114,7 +116,7 @@ def dibujar_tabla_letras(imagen, etiqueta):
         escribir(imagen, letra, (x + 17, y0 + 100), BLANCO, 1.2)
 
 
-def componer_vista(frame, cap, etiqueta):
+def componer_vista(frame, cap, etiqueta, persona):
     """Imagen con quemados en rojo y anotaciones, al lado de la máscara con la tabla de letras."""
     mascara = mascara_mano(frame)
     resultado = medidas(mascara)
@@ -133,6 +135,7 @@ def componer_vista(frame, cap, etiqueta):
     destino = f'guarda en datos/fotos/{etiqueta}/' if etiqueta else 'guarda en fotos_camara/'
     escribir(vista, f"letra real: {etiqueta or '- (prueba)'}   f: {destino}", (10, 120),
              VERDE if etiqueta else BLANCO)
+    escribir(vista, f'persona: {persona}   (n: cambiar)', (10, 150), VERDE)
 
     alto, ancho = frame.shape[:2]
     tamano = (ancho * 2 // 3, alto * 2 // 3)
@@ -142,14 +145,32 @@ def componer_vista(frame, cap, etiqueta):
     return np.hstack([cv2.resize(vista, tamano), lado_derecho])
 
 
-def guardar_foto(frame, etiqueta):
+def limpiar_persona(texto):
+    """Nombre de persona apto para el fichero: minúsculas, sin tildes, solo letras y números.
+
+    Sin «_» a propósito: lo que va antes del primer «_» es la persona. 'Ane Aizpuru' → 'aneaizpuru'.
+    """
+    sin_tildes = unicodedata.normalize('NFKD', texto).encode('ascii', 'ignore').decode()
+    return ''.join(c for c in sin_tildes.lower() if c.isalnum())
+
+
+def pedir_persona():
+    """Pregunta en la terminal quién sale en las fotos, hasta que haya un nombre válido."""
+    while True:
+        persona = limpiar_persona(input('¿Quién sale en las fotos? (nombre): '))
+        if persona:
+            print(f'Persona: {persona}')
+            return persona
+
+
+def guardar_foto(frame, etiqueta, persona):
     """Guarda la foto sin anotaciones y devuelve su ruta.
 
-    Con letra: datos/fotos/<LETRA>/camara_<fecha>.jpg. Sin letra: herramientas/fotos_camara/.
+    Con letra: datos/fotos/<LETRA>/<persona>_<fecha>.jpg. Sin letra: herramientas/fotos_camara/.
     """
     carpeta = os.path.join(CARPETA_DATASET, etiqueta) if etiqueta else CARPETA_PRUEBAS
     os.makedirs(carpeta, exist_ok=True)
-    base = os.path.join(carpeta, f"{PREFIJO}_{time.strftime('%Y%m%d-%H%M%S')}")
+    base = os.path.join(carpeta, f"{persona}_{time.strftime('%Y%m%d-%H%M%S')}")
     ruta, n = base + '.jpg', 2
     while os.path.exists(ruta):          # dos fotos en el mismo segundo
         ruta, n = f'{base}-{n}.jpg', n + 1
@@ -182,7 +203,9 @@ def main():
     parser = argparse.ArgumentParser(description='Ajustar la cámara viendo la máscara de piel.')
     parser.add_argument('camara', nargs='?', type=int, default=1,
                         help='número de la cámara (por defecto 1; la 0 suele ser la del portátil)')
+    parser.add_argument('--persona', help='quién sale en las fotos (si no se da, se pregunta)')
     args = parser.parse_args()
+    persona = limpiar_persona(args.persona or '') or pedir_persona()
 
     cap = abrir_camara(args.camara)
     if not cap.isOpened():
@@ -200,7 +223,7 @@ def main():
         if not ok:
             print('No llega imagen de la cámara (¿la está usando otro programa?)')
             break
-        cv2.imshow(NOMBRE_VENTANA, componer_vista(frame, cap, etiqueta))
+        cv2.imshow(NOMBRE_VENTANA, componer_vista(frame, cap, etiqueta, persona))
 
         tecla = cv2.waitKey(1) & 0xFF
         if tecla == ord('q'):
@@ -210,7 +233,9 @@ def main():
         elif tecla == ord('0'):
             etiqueta = None
         elif tecla == ord('f'):
-            print('Guardada', guardar_foto(frame, etiqueta), '·', valores(cap))
+            print('Guardada', guardar_foto(frame, etiqueta, persona), '·', valores(cap))
+        elif tecla == ord('n'):
+            persona = pedir_persona()        # la ventana se para mientras se escribe
         else:
             ajustar(tecla, cap)
 

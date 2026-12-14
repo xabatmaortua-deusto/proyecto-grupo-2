@@ -115,6 +115,10 @@ del Drive compartido:
 - `mejor_modelo.json`
 - `umbral.json`
 
+La versión reentrenada el 12/12 con las fotos de la cámara ELP (84 % en el test,
+ver `DATASET.md` §10.2) está en `Trabajo_Vision/D1_ResNet18_provisional_20261212`,
+con los mismos archivos y un `LEEME.txt` con la separación de los datos y los resultados.
+
 Los pesos y los datos experimentales no se incluyen en Git.
 
 ## 7. Integración y pruebas
