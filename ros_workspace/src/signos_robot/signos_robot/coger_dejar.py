@@ -17,6 +17,7 @@ from moveit_msgs.srv import ApplyPlanningScene, GetPlanningScene
 from sensor_msgs.msg import JointState
 from shape_msgs.msg import SolidPrimitive
 
+from signos_robot.escena import HUECO_FICHA_M
 from signos_robot.geometria import (alturas, cierre_coger, cierre_dejar, girar_z, muneca, normalizar, objeto_cercano,
                                     posicion_hueco)
 
@@ -52,6 +53,7 @@ class CogerDejar:
     def coger(self, ficha: dict) -> bool:
         """Coge la ficha {letra, x, y, theta} y sube con ella. False si no la ha cogido."""
         log = self.control.get_logger()
+        id_ficha = None
         try:
             cierre = cierre_coger(ficha["theta"], self.config["palabra"]["theta"], self.robot["palabra"][0])
             giro = normalizar(cierre - self._direccion_cierre())
@@ -80,6 +82,9 @@ class CogerDejar:
             return True
         except RuntimeError as error:
             log.error(str(error))
+            if id_ficha is not None:  # Si no, la ficha sigue pegada en MoveIt y no se puede planificar nada
+                self.control.mover_pinza(self.pinza["anchura_abierta"], self.pinza["fuerza"])
+                self._soltar(id_ficha)
             return False
 
     def dejar(self, hueco: int) -> bool:
@@ -158,7 +163,8 @@ class CogerDejar:
             self.n_cogidas += 1
             id_ficha = f"ficha_cogida_{self.n_cogidas}"
             ancho, largo, alto = self.config["fichas"]["tamano"]
-            z = self.config["mesa"]["z"] + self.config["bandeja"]["grosor_base"] + alto / 2
+            # Con HUECO_FICHA_M, como en escena.py: apoyada en la bandeja, MoveIt no deja levantarla
+            z = self.config["mesa"]["z"] + self.config["bandeja"]["grosor_base"] + HUECO_FICHA_M + alto / 2
             pose = self._pose(Pose(), ficha["theta"], ficha["x"], ficha["y"], z)
             adjunto.object.header.frame_id = "world"
             adjunto.object.primitives.append(SolidPrimitive(type=SolidPrimitive.BOX, dimensions=[largo, ancho, alto]))

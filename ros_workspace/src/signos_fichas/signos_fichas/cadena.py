@@ -37,7 +37,7 @@ def reconocedor(metodo):
     return getattr(letras, f'reconocer_{metodo}')
 
 
-def procesar(imagen, metodo='clasico', calibracion=None, px_por_mm=PX_POR_MM):
+def procesar(imagen, metodo='clasico', calibracion=None, px_por_mm=PX_POR_MM, min_aruco=3):
     """
     Pasa una foto de la cámara por la cadena completa.
 
@@ -46,7 +46,7 @@ def procesar(imagen, metodo='clasico', calibracion=None, px_por_mm=PX_POR_MM):
     if metodo not in METODOS:
         raise ValueError(f'metodo tiene que ser clasico o dl, no {metodo}')
     imagen = corregir_lente(imagen, calibracion)
-    homografia = calcular_homografia(detectar_aruco(imagen))
+    homografia = calcular_homografia(detectar_aruco(imagen), min_aruco)
     if homografia is None:
         return None, None
     enderezada = enderezar(imagen, homografia, px_por_mm)

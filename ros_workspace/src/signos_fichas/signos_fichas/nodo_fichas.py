@@ -83,6 +83,8 @@ def main():
     defecto = os.path.join(get_package_share_directory('signos_bringup'), 'config', 'mesa.yaml')
     ruta_config = nodo.declare_parameter('config', defecto).value
     ver = nodo.declare_parameter('ver', False).value
+    # Con 2 basta (a veces los reflejos tapan el 2 y el 3); lejos de los que se ven, más error
+    min_aruco = nodo.declare_parameter('min_aruco', 2).value
 
     calibracion = cargar_calibracion(ruta_calibracion)
     if calibracion is None:
@@ -99,12 +101,13 @@ def main():
     def recibir(mensaje):
         imagen = puente.imgmsg_to_cv2(mensaje, desired_encoding='bgr8')
         try:
-            fichas, enderezada = procesar(imagen, metodo, calibracion)
+            fichas, enderezada = procesar(imagen, metodo, calibracion, min_aruco=min_aruco)
         except ValueError as error:  # p. ej., la imagen no es de la resolución calibrada
             log.error(str(error), throttle_duration_sec=5.0)
             return
         if fichas is None:
-            log.warn('No se ven 3 ArUco: no se publican fichas', throttle_duration_sec=5.0)
+            log.warn(f'No se ven {min_aruco} ArUco: no se publican fichas',
+                     throttle_duration_sec=5.0)
             return
         en_world = [f for f in fichas_a_world(fichas, aruco_0, angulo_0_1)
                     if en_la_bandeja(f, config['bandeja'])]
