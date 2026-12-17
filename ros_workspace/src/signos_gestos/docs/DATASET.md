@@ -142,7 +142,7 @@ Una fila por sesión. Con esto se sabe qué luz y qué cámara tiene cada grabac
 
 | Persona | Fecha | Hora (inicio–fin) | Luz | Cámara | Lugar | Letras (de 21) | Palabras (de 5) | En el Drive | Notas |
 |---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | |
+| keltse | 17/12 | 16:32–16:41 | dia | ELP USB (cámara 0 en su portátil), 1280×720 | portátil de Keltse, fondo de pared | 21/21 | 3/3 (BOLA, VALLA, BLOWAV) | Sí, `data/` y `data/sesiones/keltse.csv` | La cámara dio **~10 fps reales** (los vídeos dicen 30: se ven 3 veces más rápidos; poca luz). En 1 vídeo de la V (`keltse_20261217-163823`) la palma sale por abajo: mano en 21 de 52 fotogramas. MediaPipe no ve la mano en 4 fotos (L izquierda, O lejos, V cerca, W abajo) por lo mismo |
 
 ---
 
