@@ -7,9 +7,9 @@ Clásico: se saca la máscara de la letra y se compara con una plantilla de cada
 (y un poco inclinada, por si el recorte no está recto). Gana la que más se parece, y las dos cosas,
 letra y giro, salen a la vez. Las plantillas son los trazos de cada letra (TRAZOS), copiados de la
 tipografía de las fichas. La O es simétrica: su giro no se puede saber y se devuelve 0.
-Las letras fuera del alcance (C, E, F, G...) se parecen poco a todas y se rechazan; la D, que se
-parece a la O y a la B, tiene su propia plantilla para poder rechazarla. A una letra se le pide más
-parecido si no tiene los agujeros que le tocan (A 1, B 2, O 1): puede ser otra.
+Las letras fuera del alcance (E, F...) se parecen poco a todas y se rechazan; la C, la D y la G,
+que se parecen a la O, tienen su propia plantilla para poder rechazarlas. A una letra se le pide
+más parecido si no tiene los agujeros que le tocan (A 1, B 2, O 1): puede ser otra.
 
 DL: clasificador YOLO con una clase por letra y giro (A0..W3), O y 'otra'. Se entrena con
 herramientas/fichas/dataset_letras.py.
@@ -26,6 +26,9 @@ import numpy as np
 LADO = 32  # px del cuadrado donde se comparan letra y plantilla
 LADO_RECORTE = 120  # px a los que se amplía el recorte: a 2 px/mm el trazo solo tiene 2-3 px
 CORTE_MAX = 5  # px, ya ampliado: cortes del trazo que se cierran
+BORDE = 0.05  # del lado del recorte: el canto oscuro de la ficha, que no se mira
+UMBRALES = (1.0, 0.8, 0.65)  # x Otsu: con los bajos no se pierden los trazos flojos
+LETRA_MIN = (0.15, 0.3)  # lado corto y largo de la letra, en lados del recorte: el número es menor
 AGUJERO_MIN = 0.02  # un agujero ocupa al menos esto del rectángulo de la letra
 INCLINACIONES = (-10, -5, 0, 5, 10)  # grados que puede estar torcida la letra en el recorte
 ANCHOS_O = (0.8, 1.0, 1.25)  # la O cambia más que las otras: a veces es un óvalo
@@ -33,21 +36,33 @@ GROSOR = 0.13  # del trazo de las plantillas, en alturas de letra
 
 # Parecido mínimo (0..1) con la plantilla. Medido con las fichas reales, también desenfocadas: las
 # letras buenas dan 0.7-0.97 y las de fuera del alcance, menos de 0.8 casi siempre
-PARECIDO_CON_AGUJEROS = 0.70  # A, B y O con sus agujeros
+PARECIDO_DOS_AGUJEROS = 0.60  # la B con los suyos: ninguna otra letra tiene dos
+PARECIDO_UN_AGUJERO = 0.70  # A y O con el suyo
 PARECIDO_SIN_AGUJEROS = 0.80  # L, V y W: también C, E, F y G están sin agujeros
 PARECIDO_OTROS_AGUJEROS = 0.85  # la letra no tiene los agujeros que le tocan
+PARECIDO_RECHAZO = 0.77  # C, D y G: una O cortada también se les parece, pero algo menos
 
 AGUJEROS = {'A': 1, 'B': 2, 'L': 0, 'O': 1, 'V': 0, 'W': 0}  # las letras que se reconocen
-# Trazos de cada letra derecha: puntos (x, y) en alturas de letra, con la y hacia abajo
+
+
+def _arco(desde, hasta):
+    """Trozo de la O entre dos ángulos (grados, desde la derecha y hacia abajo)."""
+    return [(0.52 + 0.52 * math.cos(a), 0.5 + 0.5 * math.sin(a))
+            for a in np.radians(np.linspace(desde, hasta, 33))]
+
+
+# Trazos de cada letra derecha: puntos (x, y) en alturas de letra, con la y hacia abajo. La C, la D
+# y la G, solo para rechazarlas
 TRAZOS = {
     'A': [[(0, 1), (0.45, 0), (0.9, 1)], [(0.17, 0.64), (0.73, 0.64)]],
     'B': [[(0, 0), (0.4, 0), (0.62, 0.07), (0.68, 0.24), (0.6, 0.42), (0.4, 0.48), (0, 0.48)],
           [(0.4, 0.48), (0.66, 0.54), (0.75, 0.74), (0.66, 0.94), (0.42, 1), (0, 1), (0, 0)]],
+    'C': [_arco(45, 315)],
     'D': [[(0, 0), (0, 1), (0.36, 1), (0.62, 0.9), (0.76, 0.7), (0.8, 0.5), (0.76, 0.3),
-           (0.62, 0.1), (0.36, 0), (0, 0)]],  # solo para rechazarla
+           (0.62, 0.1), (0.36, 0), (0, 0)]],
+    'G': [_arco(0, 315), [(1.04, 0.5), (0.6, 0.5)]],
     'L': [[(0, 0), (0, 1), (0.62, 1)]],
-    'O': [[(0.52 + 0.52 * math.cos(a), 0.5 + 0.5 * math.sin(a))
-           for a in np.linspace(0, 2 * math.pi, 33)]],
+    'O': [_arco(0, 360)],
     'V': [[(0, 0), (0.47, 1), (0.94, 0)]],
     'W': [[(0, 0), (0.3, 1), (0.62, 0.06), (0.94, 1), (1.24, 0)]],
 }
@@ -77,15 +92,10 @@ def reconocer_clasico(recorte):
 
     giro: np.rot90(recorte, giro) deja la letra derecha. confianza: 1.0 si la regla es clara.
     """
-    mascara = mascara_letra(recorte)
-    letra, giro, parecido = _mas_parecida(mascara)
-    if letra not in AGUJEROS:
+    letra, giro, parecido, minimo = _leer(recorte)
+    if letra not in AGUJEROS or parecido < minimo:
         return '', 0, 0.0
-    if len(agujeros(mascara)) != AGUJEROS[letra]:
-        minimo = PARECIDO_OTROS_AGUJEROS
-    else:
-        minimo = PARECIDO_CON_AGUJEROS if AGUJEROS[letra] else PARECIDO_SIN_AGUJEROS
-    return (letra, giro, 1.0) if parecido >= minimo else ('', 0, 0.0)
+    return letra, giro, 1.0
 
 
 def letra_clasico(recorte):
@@ -94,18 +104,39 @@ def letra_clasico(recorte):
 
     Si el recorte no tiene ninguna letra devuelve ('', 0, 0.0).
     """
-    return _mas_parecida(mascara_letra(recorte))
+    return _leer(recorte)[:3]
 
 
 def giro_clasico(recorte, letra):
     """Devuelve el giro k (0..3) tal que np.rot90(recorte, k) deja `letra` derecha."""
-    return _mas_parecida(mascara_letra(recorte), letra)[1]
+    return _leer(recorte, letra)[1]
+
+
+def _leer(recorte, solo_letra=None):
+    """
+    (letra, giro, parecido, parecido mínimo) de la máscara que mejor se lee.
+
+    Es la que más pasa de su mínimo, no la que más se parece: una O cerrada con un umbral bajo es
+    mejor prueba que la misma O abierta con otro más alto, que se parece mucho a una C.
+    """
+    leidas = []
+    for mascara in mascaras_letra(recorte):
+        letra, giro, parecido = _mas_parecida(mascara, solo_letra)
+        leidas.append((letra, giro, parecido, _parecido_minimo(letra, len(agujeros(mascara)))))
+    return max(leidas, key=lambda leida: leida[2] - leida[3], default=('', 0, 0.0, 0.0))
+
+
+def _parecido_minimo(letra, n_agujeros):
+    """Parecido que hay que pedirle a la letra, según los agujeros que se le ven."""
+    if letra not in AGUJEROS:
+        return PARECIDO_RECHAZO
+    if n_agujeros != AGUJEROS[letra]:
+        return PARECIDO_OTROS_AGUJEROS
+    return (PARECIDO_SIN_AGUJEROS, PARECIDO_UN_AGUJERO, PARECIDO_DOS_AGUJEROS)[n_agujeros]
 
 
 def _mas_parecida(mascara, solo_letra=None):
     """(letra, giro, parecido) de la plantilla que más se parece. solo_letra: solo las de esa."""
-    if not mascara.any():
-        return '', 0, 0.0
     clases, plantillas = _plantillas()
     parecidos = plantillas @ _vector(mascara)
     if solo_letra:
@@ -144,12 +175,13 @@ def agujeros(mascara):
     return [a for a in huecos if a > AGUJERO_MIN]
 
 
-def mascara_letra(recorte):
+def mascaras_letra(recorte):
     """
-    Máscara de la letra: la mancha oscura más grande que no toca el borde del recorte.
+    Máscaras que pueden ser la letra: las manchas oscuras de su tamaño, con varios umbrales.
 
-    Así se quedan fuera el número pequeño de Scrabble y el canto oscuro que a veces entra por
-    los bordes. El black-hat quita la sombra: deja solo los trazos oscuros y finos.
+    El black-hat quita la sombra: deja solo los trazos oscuros y finos. El borde del recorte no se
+    mira, porque el canto oscuro de la ficha se pegaría a la letra y subiría el umbral. Con un solo
+    umbral, si medio trazo es flojo, la O se queda abierta y a la W le falta un brazo.
     """
     gris = cv2.cvtColor(recorte, cv2.COLOR_BGR2GRAY)
     escala = LADO_RECORTE / max(gris.shape)
@@ -158,18 +190,21 @@ def mascara_letra(recorte):
     k = max(3, min(gris.shape) // 4) | 1  # más ancho que el trazo
     elipse = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
     trazos = cv2.morphologyEx(gris, cv2.MORPH_BLACKHAT, elipse)
-    _, oscuro = cv2.threshold(trazos, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    borde = max(1, round(BORDE * min(gris.shape)))
+    trazos = trazos[borde:-borde, borde:-borde].copy()
+    otsu, _ = cv2.threshold(trazos, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     corte = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (CORTE_MAX, CORTE_MAX))
-    oscuro = cv2.morphologyEx(oscuro, cv2.MORPH_CLOSE, corte)
-    n, etiquetas, stats, _ = cv2.connectedComponentsWithStats(oscuro)
-    alto, ancho = oscuro.shape
-    mejor, area_mejor = 0, 0
-    for i in range(1, n):
-        x, y, w, h, area = stats[i]
-        toca_borde = x == 0 or y == 0 or x + w == ancho or y + h == alto
-        if not toca_borde and area > area_mejor:
-            mejor, area_mejor = i, area
-    return (etiquetas == mejor).astype(np.uint8) * 255 if mejor else np.zeros_like(oscuro)
+    corto_min, largo_min = (lado * max(trazos.shape) for lado in LETRA_MIN)
+    mascaras = []
+    for umbral in UMBRALES:
+        oscuro = (trazos > umbral * otsu).astype(np.uint8) * 255
+        oscuro = cv2.morphologyEx(oscuro, cv2.MORPH_CLOSE, corte)
+        n, etiquetas, stats, _ = cv2.connectedComponentsWithStats(oscuro)
+        for i in range(1, n):
+            corto, largo = sorted(stats[i][2:4])
+            if corto >= corto_min and largo >= largo_min:
+                mascaras.append((etiquetas == i).astype(np.uint8) * 255)
+    return mascaras
 
 
 def plantilla_letra(letra, grados=0, ancho=1.0):

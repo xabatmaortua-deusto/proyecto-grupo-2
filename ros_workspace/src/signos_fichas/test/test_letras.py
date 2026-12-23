@@ -82,6 +82,34 @@ def test_reconocer_clasico_con_la_resolucion_y_el_desenfoque_del_laboratorio(des
     assert aciertos >= 0.85 * len(DATOS)
 
 
+def con_canto_y_trazo_flojo(recorte, flojo):
+    """Como en la bandeja: el canto oscuro alrededor y media letra casi sin contraste."""
+    ficha = cv2.resize(recorte, (36, 36), interpolation=cv2.INTER_AREA).astype(np.float32)
+    madera = np.median(ficha.reshape(-1, 3), axis=0)
+    peso = np.linspace(1, flojo, 36)[None, :, None]  # la letra se va aclarando hacia un lado
+    ficha = madera + (ficha - madera) * peso
+    canto = np.full((36, 36, 1), 0.65, np.float32)
+    canto[2:-2, 2:-2] = 1
+    ficha = cv2.GaussianBlur(ficha * canto, (0, 0), 0.8)
+    ficha += np.random.default_rng(0).normal(0, 3, ficha.shape)
+    return np.clip(ficha, 0, 255).astype(np.uint8)
+
+
+@pytest.mark.parametrize('letra', ['O', 'W'])
+def test_lee_la_o_y_la_w_con_canto_oscuro_y_trazo_flojo(letra):
+    # El canto se pegaba a la W y se descartaba, y el lado flojo dejaba la O abierta como una C
+    lecturas = []
+    for ruta in DATOS:
+        real, giro, _ = os.path.basename(ruta).split('_')
+        for k in range(4 if real == letra else 0):
+            derecho = 0 if letra == 'O' else (int(giro[1]) - k) % 4
+            for flojo in (0.6, 0.45):
+                recorte = con_canto_y_trazo_flojo(np.rot90(cv2.imread(ruta), k), flojo)
+                lecturas.append((reconocer_clasico(recorte)[:2], (letra, derecho)))
+    assert all(leida in (('', 0), buena) for leida, buena in lecturas)
+    assert sum(leida == buena for leida, buena in lecturas) >= 0.95 * len(lecturas)
+
+
 @pytest.mark.parametrize('ruta', OTRAS, ids=os.path.basename)
 @pytest.mark.parametrize('desenfoque', [0.5, 0.8])
 def test_reconocer_clasico_rechaza_otras_letras_desenfocadas(ruta, desenfoque):

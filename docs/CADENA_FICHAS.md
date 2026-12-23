@@ -74,15 +74,20 @@ real, fichas con canto y sombra, ArUco pegados con 2° y 1 mm de error), con una
 
 | | Antes | Ahora |
 |---|---|---|
-| Fichas bien leídas (letra y giro) | 73 % | 88-90 % |
+| Fichas bien leídas (letra y giro) | 74 % | 98 % |
+| De ellas, la O | 80 % | 95 % |
+| De ellas, la W | 0 % | 100 % |
 | Error de posición medio viendo solo 2 ArUco | 4,4-4,6 mm | 1,7-1,8 mm |
 
 - **Letras (clásico)**: la regla de agujeros y cortes fallaba en cuanto el trazo se cortaba o se cerraba. Ahora se
   compara la forma entera con una plantilla de cada letra. Con los recortes reales desenfocados y otras letras
-  (C, D, E, F, G), las que se aceptan por error bajan del 15,8 % al 1,6 %.
+  (C, D, E, F, G), las que se aceptan por error bajan del 15,8 % al 1,8 %.
+- **La O y la W** fallaban más: el canto oscuro de la ficha se pegaba a la letra, y un lado del trazo flojo se perdía
+  con un solo umbral. Ahora no se mira el borde del recorte y se prueban tres umbrales. Ojo: los recortes reales que hay de
+  la O y de la W son de solo 3 imágenes de cada una; conviene grabar más.
 - **Fichas torcidas**: con 2 ArUco la posición se iba varios mm, y la pinza podía empujar la ficha o cogerla de un
-  extremo y girarla. Además, en los vídeos del 23-11 el ángulo de una imagen suelta salta a veces 2-4°: el robot junta ahora 5 imágenes
-  (`orquestador.n_detecciones` en `mesa.yaml`).
+  extremo y girarla. Además, en los vídeos del 23-11 el ángulo de una imagen suelta salta a veces 2-4°: el robot junta
+  ahora 5 imágenes (`orquestador.n_detecciones` en `mesa.yaml`).
 - **Sin medir**: el reconocimiento DL no se ha tocado (los pesos no están en el repositorio), y falta repetir la
   prueba en el laboratorio.
 
