@@ -47,3 +47,10 @@ def test_bandeja_dentro_de_la_mesa():
 
 def test_sin_fichas():
     assert not [c for c in cajas_escena(cargar(), con_fichas=False) if c["id"].startswith("ficha_")]
+
+
+def test_superficie_del_robot_bajo_la_base_sin_tocarla_ni_pisar_la_mesa():
+    config = cargar()
+    apoyo = {c["id"]: c for c in cajas_escena(config)}["apoyo_robot"]
+    assert apoyo["centro"][2] + apoyo["tamano"][2] / 2 <= -0.005  # Si toca la base, MoveIt lo cuenta como choque
+    assert apoyo["centro"][1] + apoyo["tamano"][1] / 2 <= config["mesa"]["y_borde"] + 1e-9

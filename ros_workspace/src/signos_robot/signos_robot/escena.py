@@ -1,4 +1,4 @@
-"""Escena de colisión de MoveIt: mesa, bandeja con bordes y fichas, a partir de signos_bringup/config/mesa.yaml.
+"""Escena de colisión de MoveIt: mesa, superficie del robot, bandeja con bordes y fichas, a partir de signos_bringup/config/mesa.yaml.
 
     ros2 run signos_robot escena                                  # usa el mesa.yaml instalado
     ros2 run signos_robot escena --ros-args -p fichas:=false      # sin las fichas de ejemplo (robot real)
@@ -10,6 +10,7 @@ from math import cos, sin
 import yaml
 
 HUECO_FICHA_M = 0.0005
+HUECO_BASE_M = 0.01
 
 
 def cajas_escena(config: dict, con_fichas: bool = True) -> list:
@@ -19,6 +20,13 @@ def cajas_escena(config: dict, con_fichas: bool = True) -> list:
     cajas = [{
         "id": "mesa",
         "centro": (0.0, mesa["y_borde"] + mesa["fondo"] / 2, z_mesa - mesa["grosor"] / 2),
+        "tamano": (mesa["ancho"], mesa["fondo"], mesa["grosor"]),
+        "yaw": 0.0,
+    }, {
+        # Donde está atornillado el robot: del borde de la mesa hacia atrás. Un poco más baja de lo que está, porque si
+        # toca la base del robot MoveIt lo cuenta como choque
+        "id": "apoyo_robot",
+        "centro": (0.0, mesa["y_borde"] - mesa["fondo"] / 2, -HUECO_BASE_M - mesa["grosor"] / 2),
         "tamano": (mesa["ancho"], mesa["fondo"], mesa["grosor"]),
         "yaw": 0.0,
     }]
@@ -49,7 +57,8 @@ def cajas_escena(config: dict, con_fichas: bool = True) -> list:
 
 
 # Colores en RViz (r, g, b, a) según el principio del id
-COLORES = {"mesa": (0.75, 0.75, 0.72, 1.0), "bandeja": (0.15, 0.15, 0.18, 1.0), "ficha": (0.95, 0.75, 0.35, 1.0)}
+COLORES = {"mesa": (0.75, 0.75, 0.72, 1.0), "apoyo": (0.6, 0.6, 0.6, 1.0),
+           "bandeja": (0.15, 0.15, 0.18, 1.0), "ficha": (0.95, 0.75, 0.35, 1.0)}
 
 
 def escena_moveit(cajas: list):

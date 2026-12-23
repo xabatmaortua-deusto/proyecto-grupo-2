@@ -117,13 +117,15 @@ Ficha[] fichas           # TODAS las fichas detectadas dentro de la bandeja
 Es una máquina de estados con un único nodo orquestador:
 1. Espera a que `/signos/palabra` traiga `terminada = true`. Después repite los pasos 2-5 para cada letra de `texto`.
 2. Va a `home` (fuera del campo de la cámara de la bandeja) y espera una `FichaArray` con `stamp` posterior a su llegada.
-   Se vuelve a detectar **antes de cada ficha**.
-3. Elige una ficha con esa letra. Si no hay ninguna, avisa por log, se queda en `home` y lo reintenta cada X s.
+   Se vuelve a detectar **antes de cada ficha**, y se juntan varias detecciones seguidas (`n_detecciones`).
+3. Elige una ficha con esa letra que esté dentro de `alcance`. Si no hay ninguna, avisa por log, se queda en `home` y lo reintenta cada X s.
 4. Coge la ficha: se acerca por encima, baja con velocidad reducida, cierra la pinza, comprueba el agarre (el driver devuelve
    "agarre detectado") y sube. Si falla, lo reintenta hasta N veces.
 5. Gira según `theta`, la deja en el hueco `n` con velocidad reducida y vuelve a `home`.
 
 - Hay dos factores de velocidad como parámetros: uno general y otro de aproximación (coger/dejar), más bajo. Se empieza con valores bajos (≤ 0,1).
+- Cada movimiento se planifica, se comprueba y solo entonces se ejecuta: si el brazo tuviera que dar un rodeo, darse la
+  vuelta o cambiar de postura, no se mueve (`geometria.py` y `control_robot.py`).
 - La mesa, la bandeja (con bordes) y la zona de la palabra son objetos de colisión en MoveIt.
 - Las medidas, los huecos, las alturas, N, X y las velocidades están en `mesa.yaml`, no escritos en el código.
 - Se parte del patrón de `ejemplos/control_robot.py` (rclpy + acciones de `move_group`).

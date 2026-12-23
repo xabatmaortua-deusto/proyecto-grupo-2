@@ -1,6 +1,6 @@
 """Cuentas de coger y dejar fichas, sin ROS (C2). Ángulos en rad en el plano XY de world."""
 
-from math import cos, hypot, pi, sin
+from math import asin, atan2, cos, hypot, pi, radians, sin
 
 
 def normalizar(angulo: float, periodo: float = 2 * pi) -> float:
@@ -31,6 +31,50 @@ def cierre_coger(theta: float, theta_destino: float, base_palabra: float) -> flo
 def cierre_dejar(theta: float, cierre: float, theta_destino: float) -> float:
     """Dirección de cierre al dejar la ficha con la letra en theta_destino."""
     return normalizar(theta_destino + cierre - theta)
+
+
+# La muñeca no queda en la línea de la base: va desplazada esto hacia un lado (medido en simulación)
+DESPLAZAMIENTO_MUNECA = 0.1314
+
+
+def base_para(x: float, y: float) -> float:
+    """Ángulo de la base (shoulder_pan) con el que la muñeca, con la pinza hacia abajo, puede ponerse en (x, y)."""
+    return normalizar(atan2(y, x) + asin(min(1.0, DESPLAZAMIENTO_MUNECA / hypot(x, y))) - pi)
+
+
+def postura_encima(x: float, y: float, cierre: float, home: list) -> list:
+    """Postura parecida a la que hay que tener sobre (x, y): home con la base y la muñeca ya giradas."""
+    base = base_para(x, y)
+    return [base, *home[1:5], muneca(cierre, base)]
+
+
+# Cuánto se puede apartar cada articulación de la postura esperada. Sobre la bandeja se apartan 60° como mucho; con el
+# codo al revés o una vuelta de más, más de 110° (simulación, 23-12)
+CAMBIO_MAX = radians(90)
+# Lo que se puede desviar una articulación de su camino directo para esquivar algo
+DESVIO_MAX = radians(30)
+# Lo que puede girar una articulación en una línea recta: las nuestras son de 15 cm como mucho y giran menos de 45°
+GIRO_MAX_RECTA = radians(60)
+
+
+def mas_cercana(angulo: float, referencia: float) -> float:
+    """El mismo ángulo, con las vueltas enteras que lo dejan más cerca de `referencia`."""
+    return referencia + normalizar(angulo - referencia)
+
+
+def misma_postura(articulaciones: list, referencia: list) -> bool:
+    """Di si el brazo está colocado como en `referencia`: ni el codo al revés ni vueltas de más."""
+    return all(abs(a - r) <= CAMBIO_MAX for a, r in zip(articulaciones, referencia))
+
+
+def giro_maximo(puntos: list) -> float:
+    """Lo que gira la articulación que más se mueve en una trayectoria (lista de posturas)."""
+    return max(max(a) - min(a) for a in zip(*puntos))
+
+
+def desvio(puntos: list) -> float:
+    """Lo que más se aparta una articulación del camino directo entre la primera postura y la última."""
+    return max(max(a) - min(a) - abs(a[-1] - a[0]) for a in zip(*puntos))
 
 
 def girar_z(q: tuple, angulo: float) -> tuple:

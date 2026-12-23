@@ -35,7 +35,10 @@ robot:                # Coger y dejar (signos_robot/coger_dejar.py)
   altura_aproximacion: 0.05 # Cuánto por encima se para antes de bajar despacio
   altura_transporte: 0.10   # Cuánto sube la ficha antes de llevarla a la palabra
   margen_dejar: 0.001       # Se suelta la ficha este poco más alto, para no aplastarla
-  velocidad_general: 0.25   # Fracción de la velocidad máxima del robot
+  alcance: 0.46             # Las fichas a más de esto de la base no se cogen: desde ~0.48 el brazo baja a por la ficha
+                            # pero no puede subirla a altura_transporte (simulación, 23-12)
+  velocidad_general: 0.1    # Fracción de la velocidad máxima del robot. Estaba en 0.25: subirla otra vez solo cuando
+                            # el movimiento nuevo (23-12) esté probado con el robot real
   velocidad_aproximacion: 0.05
 
 pinza:                # mm y N
@@ -53,7 +56,7 @@ fichas:
   # Fichas de ejemplo para la simulación: (x, y) del centro y theta (orientación de la letra, ver Ficha.msg)
   simulacion:
     - {letra: B, x: -0.12, y: 0.32, theta: 0.0}   # Dentro de la bandeja, a 3 cm o más de los bordes (si no, los
-    - {letra: O, x: -0.17, y: 0.33, theta: 0.8}   # dedos abiertos chocan con ellos) y a menos de ~43 cm de la base
+    - {letra: O, x: -0.17, y: 0.33, theta: 0.8}   # dedos abiertos chocan con ellos) y dentro de robot.alcance
     - {letra: L, x: -0.10, y: 0.38, theta: -0.5}
     - {letra: A, x: -0.17, y: 0.39, theta: 1.57}
 
@@ -61,4 +64,5 @@ orquestador:          # Máquina de estados del robot (signos_robot/nodo_orquest
   n_huecos: 5             # Huecos de la palabra que se usan: de momento el robot solo llega a 5 (del hueco_0 al
                           # de x = 0.09). Las letras que sobren no se colocan
   max_intentos: 3         # N: veces que se intenta coger la misma ficha; después se descarta y se busca otra
+  n_detecciones: 5        # Imágenes seguidas que se juntan antes de elegir la ficha
   espera_reintento: 5.0   # X s: si no hay ninguna ficha de la letra, cada cuánto se vuelve a mirar la bandeja

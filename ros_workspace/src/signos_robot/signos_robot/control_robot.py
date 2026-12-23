@@ -1,12 +1,13 @@
 """Control del robot con MoveIt 2 (move_group), a partir de ejemplos/control_robot.py de la asignatura.
 
 Cambios: la velocidad es un atributo (`velocidad`) en vez de una global, y no añade un suelo propio: la mesa
-la pone la escena (escena.py).
+la pone la escena (escena.py). Además, primero se planifica, se comprueba que el brazo no da ningún rodeo
+(geometria.py) y solo entonces se ejecuta: MoveIt puede devolver un plan válido que dé una vuelta entera a la base.
 """
 
-import copy
 import threading
 import time
+from math import degrees
 from typing import List
 
 import rclpy
@@ -18,12 +19,10 @@ from moveit_msgs.msg import (
     Constraints,
     JointConstraint,
     MoveItErrorCodes,
-    OrientationConstraint,
     PlanningScene,
-    PositionConstraint,
     RobotState,
 )
-from moveit_msgs.srv import ApplyPlanningScene, GetCartesianPath
+from moveit_msgs.srv import ApplyPlanningScene, GetCartesianPath, GetPositionIK
 from rclpy.action import ActionClient
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
@@ -31,11 +30,15 @@ from sensor_msgs.msg import JointState
 from shape_msgs.msg import SolidPrimitive
 from tf2_ros import Buffer, TransformListener
 
+from signos_robot.geometria import DESVIO_MAX, desvio, GIRO_MAX_RECTA, giro_maximo, mas_cercana, misma_postura
+
 SISTEMA_REFERENCIA = "world"  # En ROS 2 el sistema de referencia raíz del robot es "world"
 GRUPO = "robot"
 EFECTOR_FINAL = "wrist_3_link"
 ARTICULACIONES = ["shoulder_pan_joint", "shoulder_lift_joint", "elbow_joint",
                   "wrist_1_joint", "wrist_2_joint", "wrist_3_joint"]
+INTENTOS = 5  # MoveIt planifica al azar: si un plan no vale, se pide otro
+SALTO_MAX = 0.2  # rad entre dos puntos de una línea recta (cada 1 cm); más es que el brazo cambia de postura
 
 
 class ControlRobot(Node):
@@ -64,6 +67,7 @@ class ControlRobot(Node):
         self.move_group_client = ActionClient(self, MoveGroup, "move_action")
         self.execute_client = ActionClient(self, ExecuteTrajectory, "execute_trajectory")
         self.cartesian_client = self.create_client(GetCartesianPath, "compute_cartesian_path")
+        self.ik_client = self.create_client(GetPositionIK, "compute_ik")
         self.scene_client = self.create_client(ApplyPlanningScene, "apply_planning_scene")
         self.gripper_action_client = ActionClient(self, GripperCommand, accion_pinza)
 
@@ -76,10 +80,10 @@ class ControlRobot(Node):
         self.move_group_client.wait_for_server()
         self.execute_client.wait_for_server()
         self.cartesian_client.wait_for_service()
+        self.ik_client.wait_for_service()
         self.scene_client.wait_for_service()
         while not all(j in self.__estado_articulaciones for j in self.articulaciones):
             time.sleep(0.05)
-
 
     def __cb_joint_states(self, msg: JointState) -> None:
         for nombre, posicion in zip(msg.name, msg.position):
@@ -94,7 +98,26 @@ class ControlRobot(Node):
     def articulaciones_actuales(self) -> list:
         return [self.__estado_articulaciones[j] for j in self.articulaciones]
 
-    def __ir_a(self, restricciones: Constraints, wait: bool) -> bool:
+    def __ejecutar(self, trayectoria) -> bool:
+        goal_handle = self.__esperar(self.execute_client.send_goal_async(
+            ExecuteTrajectory.Goal(trajectory=trayectoria)))
+        if not goal_handle.accepted:
+            return False
+        resultado = self.__esperar(goal_handle.get_result_async()).result
+        return resultado.error_code.val == MoveItErrorCodes.SUCCESS
+
+    @staticmethod
+    def __posturas(trayectoria) -> list:
+        return [punto.positions for punto in trayectoria.joint_trajectory.points]
+
+    def mover_articulaciones(self, joint_goal: List[float]) -> bool:
+        """Va a esa postura. Si ningún plan va directo, no se mueve y devuelve False."""
+        restricciones = Constraints()
+        for nombre, valor in zip(self.articulaciones, joint_goal):
+            restricciones.joint_constraints.append(JointConstraint(
+                joint_name=nombre, position=float(valor),
+                tolerance_above=0.001, tolerance_below=0.001, weight=1.0))
+
         goal = MoveGroup.Goal()
         goal.request.group_name = self.group_name
         goal.request.num_planning_attempts = 10
@@ -105,23 +128,22 @@ class ControlRobot(Node):
         goal.request.start_state.is_diff = True
         goal.planning_options.planning_scene_diff.is_diff = True
         goal.planning_options.planning_scene_diff.robot_state.is_diff = True
-        goal.planning_options.plan_only = False
+        goal.planning_options.plan_only = True
 
-        goal_handle = self.__esperar(self.move_group_client.send_goal_async(goal))
-        if not goal_handle.accepted:
-            return False
-        if not wait:
-            return True
-        resultado = self.__esperar(goal_handle.get_result_async()).result
-        return resultado.error_code.val == MoveItErrorCodes.SUCCESS
-
-    def mover_articulaciones(self, joint_goal: List[float], wait: bool = True) -> bool:
-        restricciones = Constraints()
-        for nombre, valor in zip(self.articulaciones, joint_goal):
-            restricciones.joint_constraints.append(JointConstraint(
-                joint_name=nombre, position=float(valor),
-                tolerance_above=0.001, tolerance_below=0.001, weight=1.0))
-        return self.__ir_a(restricciones, wait)
+        for _ in range(INTENTOS):
+            goal_handle = self.__esperar(self.move_group_client.send_goal_async(goal))
+            if not goal_handle.accepted:
+                continue
+            resultado = self.__esperar(goal_handle.get_result_async()).result
+            if resultado.error_code.val != MoveItErrorCodes.SUCCESS:
+                continue
+            posturas = self.__posturas(resultado.planned_trajectory)
+            if not posturas:  # Ya está en esa postura
+                return True
+            if desvio(posturas) <= DESVIO_MAX:
+                return self.__ejecutar(resultado.planned_trajectory)
+            self.get_logger().warning(f"Plan descartado: da un rodeo de {degrees(desvio(posturas)):.0f}°")
+        return False
 
     def pose_actual(self) -> Pose:
         transformacion = self.tf_buffer.lookup_transform(
@@ -140,28 +162,35 @@ class ControlRobot(Node):
         pose_stamped.pose = pose
         return pose_stamped
 
-    def mover_a_pose(self, pose_goal: Pose, wait: bool = True) -> bool:
-        restriccion_posicion = PositionConstraint()
-        restriccion_posicion.header.frame_id = SISTEMA_REFERENCIA
-        restriccion_posicion.link_name = self.efector_final
-        region = SolidPrimitive(type=SolidPrimitive.SPHERE, dimensions=[0.001])
-        restriccion_posicion.constraint_region.primitives.append(region)
-        restriccion_posicion.constraint_region.primitive_poses.append(pose_goal)
-        restriccion_posicion.weight = 1.0
+    def articulaciones_para(self, pose: Pose, postura: List[float]):
+        """Articulaciones que llevan la muñeca a `pose` con el brazo colocado como en `postura`, o None."""
+        peticion = GetPositionIK.Request()
+        peticion.ik_request.group_name = self.group_name
+        peticion.ik_request.ik_link_name = self.efector_final
+        peticion.ik_request.robot_state.is_diff = True
+        peticion.ik_request.robot_state.joint_state.name = self.articulaciones
+        peticion.ik_request.robot_state.joint_state.position = [float(a) for a in postura]
+        peticion.ik_request.avoid_collisions = True
+        peticion.ik_request.pose_stamped = self.pose_a_stamped(pose)
+        peticion.ik_request.timeout = rclpy.duration.Duration(seconds=0.1).to_msg()
+        for _ in range(INTENTOS):  # Si no converge desde `postura`, prueba desde otra al azar: por eso se comprueba
+            respuesta = self.__esperar(self.ik_client.call_async(peticion))
+            if respuesta.error_code.val != MoveItErrorCodes.SUCCESS:
+                continue
+            estado = dict(zip(respuesta.solution.joint_state.name, respuesta.solution.joint_state.position))
+            solucion = [mas_cercana(estado[j], p) for j, p in zip(self.articulaciones, postura)]
+            if misma_postura(solucion, postura):
+                return solucion
+        return None
 
-        restriccion_orientacion = OrientationConstraint()
-        restriccion_orientacion.header.frame_id = SISTEMA_REFERENCIA
-        restriccion_orientacion.link_name = self.efector_final
-        restriccion_orientacion.orientation = pose_goal.orientation
-        restriccion_orientacion.absolute_x_axis_tolerance = 0.01
-        restriccion_orientacion.absolute_y_axis_tolerance = 0.01
-        restriccion_orientacion.absolute_z_axis_tolerance = 0.01
-        restriccion_orientacion.weight = 1.0
+    def mover_a_pose(self, pose: Pose, postura: List[float]) -> bool:
+        """Lleva la muñeca a `pose` con el brazo colocado como en `postura`.
 
-        restricciones = Constraints()
-        restricciones.position_constraints.append(restriccion_posicion)
-        restricciones.orientation_constraints.append(restriccion_orientacion)
-        return self.__ir_a(restricciones, wait)
+        A MoveIt se le pide la postura final y no solo la pose: con la pose elige él entre todas las maneras de llegar,
+        y a veces da la vuelta al codo o una vuelta entera a la base (medido en simulación, 23-12).
+        """
+        articulaciones = self.articulaciones_para(pose, postura)
+        return articulaciones is not None and self.mover_articulaciones(articulaciones)
 
     def añadir_caja_a_escena_de_planificacion(self, pose_caja: Pose, name: str,
                                               tamaño: tuple = (.1, .1, .1)) -> None:
@@ -179,35 +208,28 @@ class ControlRobot(Node):
         peticion.scene.world.collision_objects.append(caja)
         self.__esperar(self.scene_client.call_async(peticion))
 
-    def mover_trayectoria(self, poses: List[Pose], wait: bool = True) -> bool:
-        poses_aux = copy.deepcopy(poses)
-        poses_aux.insert(0, self.pose_actual())
-
+    def mover_trayectoria(self, poses: List[Pose]) -> bool:
+        """Va por las poses en línea recta. Si el brazo tuviera que cambiar de postura, no se mueve: False."""
         peticion = GetCartesianPath.Request()
         peticion.header.frame_id = SISTEMA_REFERENCIA
         peticion.start_state.is_diff = True
         peticion.group_name = self.group_name
         peticion.link_name = self.efector_final
-        peticion.waypoints = poses_aux
+        peticion.waypoints = poses
         peticion.max_step = 0.01
-        peticion.jump_threshold = 0.0
+        peticion.revolute_jump_threshold = SALTO_MAX
         peticion.avoid_collisions = True
         peticion.max_velocity_scaling_factor = self.velocidad
         peticion.max_acceleration_scaling_factor = self.velocidad
-        respuesta = self.__esperar(self.cartesian_client.call_async(peticion))
-
-        if respuesta.fraction != 1.0:
-            return False
-
-        goal = ExecuteTrajectory.Goal()
-        goal.trajectory = respuesta.solution
-        goal_handle = self.__esperar(self.execute_client.send_goal_async(goal))
-        if not goal_handle.accepted:
-            return False
-        if not wait:
-            return True
-        resultado = self.__esperar(goal_handle.get_result_async()).result
-        return resultado.error_code.val == MoveItErrorCodes.SUCCESS
+        for _ in range(INTENTOS):
+            respuesta = self.__esperar(self.cartesian_client.call_async(peticion))
+            if respuesta.fraction != 1.0:
+                continue
+            giro = giro_maximo(self.__posturas(respuesta.solution))
+            if giro <= GIRO_MAX_RECTA:
+                return self.__ejecutar(respuesta.solution)
+            self.get_logger().warning(f"Línea recta descartada: una articulación gira {degrees(giro):.0f}°")
+        return False
 
     def mover_pinza(self, anchura_dedos: float, fuerza: float) -> bool:
         self.gripper_action_client.wait_for_server()
