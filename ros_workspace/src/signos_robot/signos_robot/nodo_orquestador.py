@@ -28,7 +28,7 @@ from signos_robot.orquestador import Estado, Orquestador
 
 # Valores acordados en docs/REPARTO_ROBOTICA.md (Equipo 4). La sección `orquestador:` de mesa.yaml
 # la añade R2; mientras no esté, se usan estos.
-POR_DEFECTO = {'n_huecos': 5, 'max_intentos': 3, 'espera_reintento': 5.0}
+POR_DEFECTO = {'n_huecos': 5, 'max_intentos': 3, 'espera_reintento': 5.0, 'n_detecciones': 5}
 ESPERA_S = 0.05   # en ESPERA_PALABRA / ESPERA_FICHAS, cada cuánto se vuelve a mirar el estado
 CONTROLADOR = 'scaled_joint_trajectory_controller'   # el que usa MoveIt para mover el brazo
 
@@ -60,7 +60,8 @@ def describir(o):
         Estado.IR_HOME: 'Voy a home',
         Estado.ESPERA_PALABRA: 'Espero a que la palabra esté terminada',
         Estado.ESPERA_FICHAS: f'Busco una {letra} para el hueco {o.hueco}: espero una detección',
-        Estado.SIN_FICHA: f'No hay ninguna {letra} libre en la bandeja: lo vuelvo a mirar',
+        Estado.SIN_FICHA: (f'La {letra} que hay está demasiado lejos y no llego: acercadla al robot' if o.lejos
+                           else f'No hay ninguna {letra} libre en la bandeja: lo vuelvo a mirar'),
         Estado.COGER: f'Cojo la {letra} (intento {o.intentos + 1} de {o.max_intentos})',
         Estado.DEJAR: f'Dejo la {letra} en el hueco {o.hueco}',
         Estado.FIN: f'Palabra «{o.texto[:o.n_colocadas]}» colocada',
@@ -149,7 +150,8 @@ def main():
     _esperar(control.scene_client.call_async(ApplyPlanningScene.Request(scene=escena)))
 
     robot = CogerDejar(control, config, comprobar_agarre=not simulacion)
-    orq = Orquestador(ajustes['n_huecos'], ajustes['max_intentos'])
+    orq = Orquestador(ajustes['n_huecos'], ajustes['max_intentos'], ajustes['n_detecciones'],
+                      config['robot']['alcance'])
     lock = threading.Lock()
 
     def ahora():

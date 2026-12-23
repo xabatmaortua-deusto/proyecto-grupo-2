@@ -23,13 +23,17 @@ Máquina de estados (CLAUDE.md, apartado «Robot»)
 - Antes de CADA ficha el robot vuelve a home (fuera del campo de la cámara) y solo vale una
   detección con `stamp` posterior a su llegada: la de antes puede ser de cuando el brazo tapaba
   la bandeja o no tener en cuenta la ficha que acaba de coger.
+- No se fía de una sola imagen: junta `n_detecciones` seguidas (combinar_detecciones) y se queda con
+  la letra que más se repite y con la posición y el giro del medio.
+- Las fichas a más de `alcance` metros de la base no se eligen: el brazo no llega bien.
 - Las fichas ya colocadas no se vuelven a elegir aunque sigan apareciendo en la detección (el nodo
   falso de fichas las publica siempre); tampoco las que han fallado `max_intentos` veces.
 - Si falla al dejar una ficha, la ficha puede estar en la pinza o caída: ERROR y se para. Lo
   resuelve una persona (seguridad: nadie mete la mano mientras el robot se mueve).
 """
 from enum import Enum
-from math import hypot
+from math import hypot, pi, remainder
+from statistics import median
 
 # Dos detecciones a menos de esto son la misma ficha. Las fichas miden 18 x 20 mm y se garantiza
 # una separación mínima entre ellas, así que 1 cm no confunde dos fichas distintas.
@@ -64,14 +68,48 @@ def elegir_ficha(fichas, letra, excluidas=(), tolerancia=TOLERANCIA_M):
     return max(candidatas, key=lambda f: (f['confianza'], -hypot(f['x'], f['y'])), default=None)
 
 
+def combinar_detecciones(detecciones, tolerancia=TOLERANCIA_M):
+    """Junta varias detecciones seguidas (listas de fichas) en una sola lista de fichas.
+
+    Las lecturas que caen en el mismo sitio son la misma ficha. Su letra es la que sale en más de la
+    mitad de las lecturas, y x, y y theta son los del medio entre las lecturas de esa letra: así una
+    imagen mala (una sombra, un reflejo) no cambia el resultado. Una ficha que solo sale una vez
+    entre varias imágenes no cuenta. confianza: la media, contando 0 en las imágenes sin esa letra.
+    """
+    grupos = []
+    for f in (f for fichas in detecciones for f in fichas):
+        grupo = next((g for g in grupos if misma_ficha(g[0], f, tolerancia)), None)
+        if grupo is None:
+            grupos.append([f])
+        else:
+            grupo.append(f)
+    salida = []
+    for grupo in grupos:
+        letras = [f['letra'] for f in grupo]
+        letra = max(letras, key=letras.count)
+        lecturas = [f for f in grupo if f['letra'] == letra]
+        if 2 * len(lecturas) <= len(grupo) or len(lecturas) < min(2, len(detecciones)):
+            continue
+        thetas = [f['theta'] for f in lecturas]
+        # El giro más parecido a todos los demás. No vale la media: entre 179° y -179° daría 0°
+        theta = min(thetas, key=lambda t: sum(abs(remainder(t - u, 2 * pi)) for u in thetas))
+        salida.append({'letra': letra, 'x': median(f['x'] for f in lecturas),
+                       'y': median(f['y'] for f in lecturas), 'theta': theta,
+                       'confianza': sum(f['confianza'] for f in lecturas) / len(detecciones)})
+    return salida
+
+
 class Orquestador:
     """Estado del trabajo: qué palabra hay, cuántas letras se han colocado y qué toca hacer.
 
     El nodo llama a un método por cada cosa que pasa y luego hace lo que diga `estado`.
     """
 
-    def __init__(self, n_huecos=6, max_intentos=3):
+    def __init__(self, n_huecos=6, max_intentos=3, n_detecciones=1, alcance=float('inf')):
         self.n_huecos, self.max_intentos = n_huecos, max_intentos
+        self.n_detecciones, self.alcance = n_detecciones, alcance
+        self.detecciones = []                 # las que lleva recibidas desde t_minimo
+        self.lejos = []                       # fichas de la letra que toca, pero fuera de alcance
         self.estado = Estado.IR_HOME          # lo primero, ir a home
         self.texto, self.terminada = '', False
         self.n_colocadas = 0
@@ -119,7 +157,7 @@ class Orquestador:
         if not ok:
             self.estado = Estado.ERROR
             return self.estado
-        self.t_minimo = t
+        self.t_minimo, self.detecciones = t, []
         self._decidir_en_home()
         return self.estado
 
@@ -127,8 +165,15 @@ class Orquestador:
         """Llega un FichaArray por /signos/fichas, con el instante de su imagen."""
         if self.estado != Estado.ESPERA_FICHAS or stamp <= self.t_minimo:
             return self.estado                # no toca, o es una imagen de antes de llegar
-        self.ficha = elegir_ficha(fichas, self.letra_pendiente(),
-                                  self.colocadas + self.descartadas)
+        self.detecciones.append(fichas)
+        if len(self.detecciones) < self.n_detecciones:
+            return self.estado
+        vistas = combinar_detecciones(self.detecciones)
+        usadas = self.colocadas + self.descartadas
+        alcanzables = [f for f in vistas if hypot(f['x'], f['y']) <= self.alcance]
+        self.ficha = elegir_ficha(alcanzables, self.letra_pendiente(), usadas)
+        self.lejos = [f for f in vistas if f not in alcanzables
+                      and elegir_ficha([f], self.letra_pendiente(), usadas)]
         self.intentos = 0
         self.estado = Estado.COGER if self.ficha else Estado.SIN_FICHA
         return self.estado
@@ -136,7 +181,7 @@ class Orquestador:
     def reintentar(self, t):
         """Han pasado X s en SIN_FICHA: se vuelve a mirar con una detección nueva."""
         if self.estado == Estado.SIN_FICHA:
-            self.t_minimo = t
+            self.t_minimo, self.detecciones = t, []
             self.estado = Estado.ESPERA_FICHAS
         return self.estado
 

@@ -4,7 +4,8 @@ Nodo de visión de fichas (B7): lee la cámara de la bandeja y publica /signos/f
 Es una capa fina sobre cadena.py: cada imagen pasa por la cadena completa (lente, ArUco,
 enderezar, detección y letra, con metodo:=clasico|dl) y las fichas se pasan al marco world del
 robot con bandeja_a_world. Publica una FichaArray con todas las fichas reconocidas, con el stamp
-de la imagen y frame_id "world" (contrato de CLAUDE.md). Si no se ven 3 ArUco no publica nada.
+de la imagen y frame_id "world" (contrato de CLAUDE.md). Si no se ven min_aruco (2) ArUco no
+publica nada; los que se han visto antes y ahora tapa un reflejo se recuerdan (MemoriaAruco).
 
     ros2 launch signos_bringup camara_bandeja.launch.py visor:=false
     ros2 run signos_fichas nodo_fichas --ros-args -p metodo:=clasico -p ver:=true
@@ -67,7 +68,7 @@ def main():
     import rclpy
     from rclpy.executors import ExternalShutdownException
     from sensor_msgs.msg import Image
-    from signos_fichas.bandeja import cargar_calibracion
+    from signos_fichas.bandeja import cargar_calibracion, MemoriaAruco
     from signos_fichas.cadena import dibujar, METODOS, procesar
     from signos_interfaces.msg import Ficha, FichaArray
     import yaml
@@ -96,12 +97,14 @@ def main():
         log.warn('La posición de la bandeja en world es PROVISIONAL (falta medirla en B3: '
                  'bandeja.aruco_0 y bandeja.angulo_0_1 en mesa.yaml)')
     puente = CvBridge()
+    memoria = MemoriaAruco()
     publicador = nodo.create_publisher(FichaArray, TOPIC_FICHAS, 10)
 
     def recibir(mensaje):
         imagen = puente.imgmsg_to_cv2(mensaje, desired_encoding='bgr8')
         try:
-            fichas, enderezada = procesar(imagen, metodo, calibracion, min_aruco=min_aruco)
+            fichas, enderezada = procesar(imagen, metodo, calibracion, min_aruco=min_aruco,
+                                          memoria=memoria)
         except ValueError as error:  # p. ej., la imagen no es de la resolución calibrada
             log.error(str(error), throttle_duration_sec=5.0)
             return

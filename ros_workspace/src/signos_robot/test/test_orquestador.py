@@ -6,7 +6,9 @@ fichas.simulacion de mesa.yaml, con una segunda O para poder formar LOBO.
 
 Se ejecuta desde la carpeta signos_robot/ con:  python -m pytest test/test_orquestador.py
 """
-from signos_robot.orquestador import Estado, Orquestador, elegir_ficha, misma_ficha
+from math import isclose, pi
+
+from signos_robot.orquestador import Estado, Orquestador, combinar_detecciones, elegir_ficha, misma_ficha
 
 
 def ficha(letra, x, y, theta=0.0, confianza=1.0):
@@ -180,3 +182,58 @@ def test_eventos_fuera_de_su_estado_no_cambian_nada():
     assert o.dejada(True) == Estado.IR_HOME
     assert o.reintentar(t=1.0) == Estado.IR_HOME
     assert o.n_colocadas == 0
+
+
+# ------------------------------------------------------------------ varias detecciones y alcance
+def test_combinar_gana_la_letra_mas_leida_y_la_posicion_mediana():
+    detecciones = [[ficha('A', -0.130, 0.300, 0.10)], [ficha('V', -0.131, 0.301, 0.11)],
+                   [ficha('A', -0.129, 0.300, 0.12)], [ficha('A', -0.122, 0.300, 0.11)], []]
+    (f,) = combinar_detecciones(detecciones)
+    assert f['letra'] == 'A'
+    assert isclose(f['x'], -0.129)                 # mediana: la que se sale 8 mm no cuenta
+    assert isclose(f['theta'], 0.11)
+    assert isclose(f['confianza'], 3 / 5)          # 3 lecturas de A en 5 imágenes
+
+
+def test_combinar_no_se_cree_un_giro_suelto_ni_promedia_mal_en_pi():
+    giros = [pi - 0.01, -pi + 0.01, pi - 0.02, pi / 2, -pi + 0.02]
+    (f,) = combinar_detecciones([[ficha('L', -0.13, 0.30, g)] for g in giros])
+    assert abs(f['theta']) > pi - 0.03             # ni 0 (la media) ni pi/2 (la lectura mala)
+
+
+def test_combinar_quita_lo_que_solo_sale_en_una_imagen():
+    fantasma = ficha('L', -0.20, 0.40)
+    b = ficha('B', -0.13, 0.30)
+    assert [f['letra'] for f in combinar_detecciones([[b, fantasma], [b], [b]])] == ['B']
+    assert combinar_detecciones([[b]]) == [b]      # con una sola imagen, se queda tal cual
+
+
+def test_combinar_no_mezcla_fichas_vecinas():
+    a, o = ficha('A', -0.13, 0.30), ficha('O', -0.13, 0.33)
+    assert {f['letra'] for f in combinar_detecciones([[a, o], [o, a]])} == {'A', 'O'}
+
+
+def test_espera_a_tener_todas_las_detecciones_y_empieza_de_cero_en_cada_home():
+    o = Orquestador(n_detecciones=3)
+    o.palabra('BO', True)
+    o.en_home(True, t=0)
+    assert o.fichas(BANDEJA, stamp=1) == Estado.ESPERA_FICHAS
+    assert o.fichas(BANDEJA, stamp=2) == Estado.ESPERA_FICHAS
+    assert o.fichas(BANDEJA, stamp=3) == Estado.COGER
+    assert o.ficha['letra'] == 'B'
+    o.cogida(True)
+    o.dejada(True)
+    o.en_home(True, t=4)
+    assert o.fichas(BANDEJA, stamp=5) == Estado.ESPERA_FICHAS   # no valen las de la ficha anterior
+
+
+def test_no_va_a_por_una_ficha_fuera_de_alcance():
+    lejos, cerca = ficha('L', -0.20, 0.50), ficha('L', -0.13, 0.35, confianza=0.6)
+    o = Orquestador(alcance=0.45)
+    o.palabra('L', True)
+    o.en_home(True, t=0)
+    assert o.fichas([lejos], stamp=1) == Estado.SIN_FICHA
+    assert o.lejos == [lejos]                      # para decirlo en el log
+    o.reintentar(t=2)
+    assert o.fichas([lejos, cerca], stamp=3) == Estado.COGER
+    assert o.ficha['x'] == cerca['x']

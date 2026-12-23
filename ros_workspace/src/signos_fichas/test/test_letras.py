@@ -61,6 +61,61 @@ def test_reconocer_clasico_rechaza_otras_letras(ruta, k):
     assert reconocer_clasico(np.rot90(cv2.imread(ruta), k)) == ('', 0, 0.0)
 
 
+def como_en_el_laboratorio(recorte, desenfoque):
+    """El recorte a 2 px/mm (lo que ve la cadena), algo desenfocado y con ruido."""
+    escala = 36 / max(recorte.shape[:2])
+    pequeno = cv2.resize(recorte, None, fx=escala, fy=escala, interpolation=cv2.INTER_AREA)
+    ruido = np.random.default_rng(0).normal(0, 5, pequeno.shape)
+    return np.clip(cv2.GaussianBlur(pequeno, (0, 0), desenfoque) + ruido, 0, 255).astype(np.uint8)
+
+
+@pytest.mark.parametrize('desenfoque', [0.5, 0.8, 1.2])
+def test_reconocer_clasico_con_la_resolucion_y_el_desenfoque_del_laboratorio(desenfoque):
+    # Los recortes de test/datos son más grandes y nítidos que los de la cámara de la bandeja
+    aciertos = 0
+    for ruta in DATOS:
+        letra, giro, _ = os.path.basename(ruta).split('_')
+        recorte = como_en_el_laboratorio(cv2.imread(ruta), desenfoque)
+        obtenida, giro_obtenido, _ = reconocer_clasico(recorte)
+        assert obtenida in ('', letra), ruta  # No leerla es malo; leer otra letra, peor
+        aciertos += obtenida == letra and giro_obtenido == (0 if letra == 'O' else int(giro[1]))
+    assert aciertos >= 0.85 * len(DATOS)
+
+
+def con_canto_y_trazo_flojo(recorte, flojo):
+    """Como en la bandeja: el canto oscuro alrededor y media letra casi sin contraste."""
+    ficha = cv2.resize(recorte, (36, 36), interpolation=cv2.INTER_AREA).astype(np.float32)
+    madera = np.median(ficha.reshape(-1, 3), axis=0)
+    peso = np.linspace(1, flojo, 36)[None, :, None]  # la letra se va aclarando hacia un lado
+    ficha = madera + (ficha - madera) * peso
+    canto = np.full((36, 36, 1), 0.65, np.float32)
+    canto[2:-2, 2:-2] = 1
+    ficha = cv2.GaussianBlur(ficha * canto, (0, 0), 0.8)
+    ficha += np.random.default_rng(0).normal(0, 3, ficha.shape)
+    return np.clip(ficha, 0, 255).astype(np.uint8)
+
+
+@pytest.mark.parametrize('letra', ['O', 'W'])
+def test_lee_la_o_y_la_w_con_canto_oscuro_y_trazo_flojo(letra):
+    # El canto se pegaba a la W y se descartaba, y el lado flojo dejaba la O abierta como una C
+    lecturas = []
+    for ruta in DATOS:
+        real, giro, _ = os.path.basename(ruta).split('_')
+        for k in range(4 if real == letra else 0):
+            derecho = 0 if letra == 'O' else (int(giro[1]) - k) % 4
+            for flojo in (0.6, 0.45):
+                recorte = con_canto_y_trazo_flojo(np.rot90(cv2.imread(ruta), k), flojo)
+                lecturas.append((reconocer_clasico(recorte)[:2], (letra, derecho)))
+    assert all(leida in (('', 0), buena) for leida, buena in lecturas)
+    assert sum(leida == buena for leida, buena in lecturas) >= 0.95 * len(lecturas)
+
+
+@pytest.mark.parametrize('ruta', OTRAS, ids=os.path.basename)
+@pytest.mark.parametrize('desenfoque', [0.5, 0.8])
+def test_reconocer_clasico_rechaza_otras_letras_desenfocadas(ruta, desenfoque):
+    assert reconocer_clasico(como_en_el_laboratorio(cv2.imread(ruta), desenfoque)) == ('', 0, 0.0)
+
+
 @pytest.mark.skipif(not os.path.exists(MODELO_DL), reason=f'faltan los pesos {MODELO_DL} (Drive)')
 @pytest.mark.parametrize('ruta', DATOS, ids=os.path.basename)
 @pytest.mark.parametrize('k', range(4))

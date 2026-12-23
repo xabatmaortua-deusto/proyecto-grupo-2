@@ -1,12 +1,13 @@
 """Tests de signos_robot/geometria.py. Se ejecuta desde signos_robot/: python -m pytest test/test_geometria.py"""
 
 import os
-from math import atan2, cos, isclose, pi
+from math import atan2, cos, isclose, pi, radians
 
 import yaml
 
-from signos_robot.geometria import (alturas, cierre_coger, cierre_dejar, girar_z, muneca, normalizar, objeto_cercano,
-                                    posicion_hueco)
+from signos_robot.geometria import (alturas, base_para, cierre_coger, cierre_dejar, desvio, girar_z, giro_maximo,
+                                    mas_cercana, misma_postura, muneca, normalizar, objeto_cercano, posicion_hueco,
+                                    postura_encima)
 
 RUTA_MESA = os.path.join(os.path.dirname(__file__), "..", "..", "signos_bringup", "config", "mesa.yaml")
 
@@ -71,3 +72,59 @@ def test_objeto_cercano():
     assert objeto_cercano(objetos, -0.132, 0.201) == "ficha_B_0"
     assert objeto_cercano(objetos, 0.0, 0.0) is None
     assert objeto_cercano({}, 0.0, 0.0) is None
+
+
+# ------------------------------------------------------------------ que el brazo no dé vueltas
+def grados(*valores):
+    return [radians(v) for v in valores]
+
+
+HOME = grados(0, -90, -90, -90, 90, 0)
+
+
+def test_base_medida_en_simulacion():
+    # Dónde está la muñeca (x, y) con la base en 0 (home) y en -1.55 (palabra)
+    assert isclose(base_para(-0.2986, 0.1314), 0.0, abs_tol=0.01)
+    assert isclose(base_para(0.1253, 0.3011), -1.55, abs_tol=0.01)
+
+
+def test_postura_encima_es_home_girando_la_base_y_la_muneca():
+    cierre = 0.4
+    postura = postura_encima(-0.14, 0.40, cierre, HOME)
+    assert postura[1:5] == HOME[1:5]
+    assert isclose(postura[5], muneca(cierre, postura[0]))
+    assert radians(-70) < postura[0] < radians(-40)  # Hacia la bandeja, por el camino corto
+
+
+def test_misma_postura_rechaza_las_que_dan_la_vuelta_al_brazo():
+    # Posturas finales que elegía MoveIt para ir encima de una ficha (simulación, 23-12)
+    buena = grados(-49, -118, -61, -90, 90, -48)
+    codo_al_reves = grados(-52, -179, 83, -175, 90, 147)
+    vuelta_entera = grados(308, -161, 21, 229, -269, 134)
+    assert misma_postura(buena, HOME[:5] + [buena[5]])
+    assert not misma_postura(codo_al_reves, HOME[:5] + [codo_al_reves[5]])
+    assert not misma_postura(vuelta_entera, HOME[:5] + [vuelta_entera[5]])
+
+
+def test_mas_cercana_quita_las_vueltas_de_mas():
+    assert isclose(mas_cercana(radians(308), radians(-50)), radians(-52))
+    assert isclose(mas_cercana(radians(-269), radians(90)), radians(91))
+    assert isclose(mas_cercana(0.3, 0.0), 0.3)
+
+
+def test_desvio_solo_cuenta_lo_que_se_aparta_del_camino_directo():
+    directo = [[0.0, 0.0], [0.5, -1.0], [1.0, -2.0]]
+    rodeo = [[0.0, 0.0], [-1.5, -1.0], [1.0, -2.0]]  # La primera se va 1,5 rad hacia el otro lado
+    assert isclose(desvio(directo), 0.0, abs_tol=1e-9)
+    assert isclose(desvio(rodeo), 1.5)
+
+
+def test_giro_maximo_ve_un_salto_aunque_vuelva():
+    assert isclose(giro_maximo([[0.0, 0.0], [0.1, 2.0], [0.2, 0.0]]), 2.0)
+
+
+def test_los_huecos_y_las_fichas_de_ejemplo_estan_al_alcance():
+    config = cargar()
+    sitios = [posicion_hueco(config, n) for n in range(config["orquestador"]["n_huecos"])]
+    sitios += [(f["x"], f["y"]) for f in config["fichas"]["simulacion"]]
+    assert all((x ** 2 + y ** 2) ** 0.5 < config["robot"]["alcance"] for x, y in sitios)

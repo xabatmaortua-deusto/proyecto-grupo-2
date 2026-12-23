@@ -19,7 +19,7 @@ from shape_msgs.msg import SolidPrimitive
 
 from signos_robot.escena import HUECO_FICHA_M
 from signos_robot.geometria import (alturas, cierre_coger, cierre_dejar, girar_z, muneca, normalizar, objeto_cercano,
-                                    posicion_hueco)
+                                    posicion_hueco, postura_encima)
 
 ESLABONES_PINZA = ["onrobot_rg2_base_link", "left_outer_knuckle", "left_inner_knuckle", "left_inner_finger",
                    "right_outer_knuckle", "right_inner_knuckle", "right_inner_finger"]
@@ -47,6 +47,11 @@ class CogerDejar:
 
     # ------------------------------------------------------------------ lo que usa el orquestador
     def ir_home(self) -> bool:
+        try:
+            self._separarse_de_la_mesa()
+        except RuntimeError as error:
+            self.control.get_logger().error(f"{error}. Súbelo con el teach pendant y vuelve a lanzar")
+            return False
         self.control.velocidad = self.robot["velocidad_general"]
         return self.control.mover_articulaciones(self.robot["home"])
 
@@ -55,6 +60,7 @@ class CogerDejar:
         log = self.control.get_logger()
         id_ficha = None
         try:
+            self._separarse_de_la_mesa()
             cierre = cierre_coger(ficha["theta"], self.config["palabra"]["theta"], self.robot["palabra"][0])
             giro = normalizar(cierre - self._direccion_cierre())
             encima = self._pose(self.control.pose_actual(), giro, ficha["x"], ficha["y"],
@@ -64,7 +70,9 @@ class CogerDejar:
 
             self.control.velocidad = self.robot["velocidad_general"]
             self.control.mover_pinza(self.pinza["anchura_abierta"], self.pinza["fuerza"])
-            self._mover(encima, "ir encima de la ficha", lineal=False)
+            postura = postura_encima(ficha["x"], ficha["y"], cierre, self.robot["home"])
+            if not self.control.mover_a_pose(encima, postura):
+                raise RuntimeError("No se ha podido ir encima de la ficha (¿fuera de alcance o choca con algo?)")
             self.control.velocidad = self.robot["velocidad_aproximacion"]
             self._mover(abajo, "bajar a la ficha")
             id_ficha = self._sujetar(ficha)
@@ -120,9 +128,17 @@ class CogerDejar:
             return False
 
     # ------------------------------------------------------------------ movimiento
-    def _mover(self, pose, que: str, lineal: bool = True) -> None:
-        ok = self.control.mover_trayectoria([pose]) if lineal else self.control.mover_a_pose(pose)
-        if not ok:
+    def _separarse_de_la_mesa(self) -> None:
+        """Si la pinza se ha quedado baja (p. ej. al fallar cogiendo), sube recto antes de ir hacia ningún lado."""
+        p = self.control.pose_actual()
+        z = self.z_coger + self.robot["altura_aproximacion"]
+        if p.position.z < z - 0.005:
+            self.control.velocidad = self.robot["velocidad_aproximacion"]
+            self._mover(self._pose(p, 0.0, p.position.x, p.position.y, z), "subir para separarse de la mesa")
+
+    def _mover(self, pose, que: str) -> None:
+        """En línea recta."""
+        if not self.control.mover_trayectoria([pose]):
             raise RuntimeError(f"No se ha podido {que} (¿fuera de alcance o choca con algo?)")
 
     @staticmethod

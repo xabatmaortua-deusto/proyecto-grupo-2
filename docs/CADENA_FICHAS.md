@@ -15,7 +15,7 @@ amarillo: la letra reconocida; rojo: `theta`, hacia la parte de arriba de la let
 | Lente | `bandeja.corregir_lente` | `CalibracionCamara` con `camara_bandeja.yaml` | igual | Garai, Xabat, Mikel |
 | 1. Bandeja | `bandeja.py` | ArUco → homografía → enderezar (2 px/mm) | igual | Mikel |
 | 2. Detección | `deteccion.py` | umbral (Otsu) + contornos + `minAreaRect` | YOLO + `minAreaRect` en la caja | Garai |
-| 3. Letra y giro | `letras.py` | agujeros, cortes y plantillas | **falta `reconocer_dl`** | Xabat |
+| 3. Letra y giro | `letras.py` | plantillas de trazos de cada letra | **falta `reconocer_dl`** | Xabat |
 | 4. Unirlo todo | `cadena.py` | `theta = angulo + giro · 90°` | igual | Mikel |
 | 5. ROS | `nodo_fichas.py` | bandeja → `world` y `FichaArray` | igual | Mikel |
 
@@ -50,9 +50,10 @@ ros2 topic echo /signos/fichas
 | `topic_imagen` | `/camara_bandeja/image_raw` | imagen de la cámara cenital, sin corregir |
 | `ruta_calibracion` | `~/ros_workspace/src/signos_bringup/config/camara_bandeja.yaml` | calibración de la cámara |
 | `config` | `mesa.yaml` de `signos_bringup` | de ahí sale dónde está la bandeja en `world` |
+| `min_aruco` | `2` | ArUco que se tienen que ver para publicar |
 | `ver` | `false` | ventana con lo detectado, como la figura |
 
-Por cada imagen publica una `FichaArray` con el `stamp` de la imagen y `frame_id` `world`. Si no se ven 3 ArUco, no
+Por cada imagen publica una `FichaArray` con el `stamp` de la imagen y `frame_id` `world`. Si no se ven 2 ArUco, no
 publica nada (por ejemplo, mientras el brazo tapa la bandeja). Es el nombre que espera `sistema.launch.py` de `main`
 con `fichas:=clasico|dl`.
 
@@ -61,6 +62,34 @@ con `fichas:=clasico|dl`.
 los centros de los ArUco 0 y 1 (`colocacion_desde_aruco` los calcula; el ArUco 2 sirve para comprobar), con las
 posiciones de ROS (`ros2 run tf2_ros tf2_echo world tool0`), no las del teach pendant. Mientras no estén, el nodo
 supone la bandeja en `bandeja.centro`, con el ArUco 0 → 1 hacia +X, y avisa de que es provisional.
+
+**Si no se ven los 4 ArUco.** Los que se han visto antes y ahora tapa un reflejo se recuerdan (`MemoriaAruco`), porque
+la cámara y la bandeja no se mueven; si se mueven, se olvidan. Si aun así faltan, la homografía se saca de la posición
+de la cámara (con la matriz de `camara_bandeja.yaml`). Conviene arrancar el nodo con los 4 a la vista.
+
+## Correcciones tras probar con el robot (23-12)
+
+En el laboratorio costaba leer las letras y algunas fichas quedaban torcidas. Medido en una bandeja 3D simulada (cámara
+real, fichas con canto y sombra, ArUco pegados con 2° y 1 mm de error), con una sola imagen:
+
+| | Antes | Ahora |
+|---|---|---|
+| Fichas bien leídas (letra y giro) | 74 % | 98 % |
+| De ellas, la O | 80 % | 95 % |
+| De ellas, la W | 0 % | 100 % |
+| Error de posición medio viendo solo 2 ArUco | 4,4-4,6 mm | 1,7-1,8 mm |
+
+- **Letras (clásico)**: la regla de agujeros y cortes fallaba en cuanto el trazo se cortaba o se cerraba. Ahora se
+  compara la forma entera con una plantilla de cada letra. Con los recortes reales desenfocados y otras letras
+  (C, D, E, F, G), las que se aceptan por error bajan del 15,8 % al 1,8 %.
+- **La O y la W** fallaban más: el canto oscuro de la ficha se pegaba a la letra, y un lado del trazo flojo se perdía
+  con un solo umbral. Ahora no se mira el borde del recorte y se prueban tres umbrales. Ojo: los recortes reales que hay de
+  la O y de la W son de solo 3 imágenes de cada una; conviene grabar más.
+- **Fichas torcidas**: con 2 ArUco la posición se iba varios mm, y la pinza podía empujar la ficha o cogerla de un
+  extremo y girarla. Además, en los vídeos del 23-11 el ángulo de una imagen suelta salta a veces 2-4°: el robot junta
+  ahora 5 imágenes (`orquestador.n_detecciones` en `mesa.yaml`).
+- **Sin medir**: el reconocimiento DL no se ha tocado (los pesos no están en el repositorio), y falta repetir la
+  prueba en el laboratorio.
 
 ## Comprobado (09-12)
 

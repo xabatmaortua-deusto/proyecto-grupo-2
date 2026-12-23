@@ -134,7 +134,8 @@ def test_fallo_al_ir_a_home_es_error():
 
 
 def test_config_usa_lo_de_mesa_yaml_y_completa_lo_que_falta():
-    assert config_orquestador({}) == {'n_huecos': 5, 'max_intentos': 3, 'espera_reintento': 5.0}
+    assert config_orquestador({}) == {'n_huecos': 5, 'max_intentos': 3, 'espera_reintento': 5.0,
+                                      'n_detecciones': 5}
     assert config_orquestador({'orquestador': {'n_huecos': 6}})['n_huecos'] == 6
     assert config_orquestador({'orquestador': {'n_huecos': 6}})['max_intentos'] == 3
 
