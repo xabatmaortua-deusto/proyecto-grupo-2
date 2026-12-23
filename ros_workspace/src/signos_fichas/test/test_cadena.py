@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from signos_fichas import cadena, letras
+from signos_fichas.bandeja import CENTROS_MM, MemoriaAruco
 from signos_fichas.deteccion import theta_en_bandeja
 from signos_fichas.sinteticas import generar
 
@@ -85,3 +86,22 @@ def test_cadena_completa_con_fichas_reales():
         assert math.hypot(f['x'] - x, f['y'] - y) < 2.0  # mm
         if f['letra'] != 'O':  # la O es simétrica: su giro no se puede saber
             assert abs(math.remainder(f['theta'] - theta, 2 * math.pi)) < math.radians(10)
+
+
+def test_con_memoria_sigue_viendo_igual_aunque_se_tapen_dos_aruco(monkeypatch):
+    monkeypatch.setattr(letras, 'reconocer_clasico', lambda recorte: ('B', 1, 1.0))
+    imagen, verdad = generar(3)
+    tapada = imagen.copy()
+    h = np.array(verdad['h_mm_a_px'])
+    for i in (2, 3):
+        centro = cv2.perspectiveTransform(np.float32([[CENTROS_MM[i]]]), h)[0, 0]
+        cv2.circle(tapada, [round(float(c)) for c in centro], 25, (255, 255, 255), -1)  # reflejo
+    assert cadena.procesar(tapada) == (None, None)
+    memoria = MemoriaAruco()
+    enteras, _ = cadena.procesar(imagen, min_aruco=2, memoria=memoria)
+    fichas, _ = cadena.procesar(tapada, min_aruco=2, memoria=memoria)
+    assert len(fichas) == len(enteras)
+    for a, b in zip(enteras, fichas):
+        assert math.hypot(a['x'] - b['x'], a['y'] - b['y']) < 0.5  # mm
+    # Con el brazo tapándolo todo no se inventa nada
+    assert cadena.procesar(np.zeros_like(imagen), min_aruco=2, memoria=memoria) == (None, None)

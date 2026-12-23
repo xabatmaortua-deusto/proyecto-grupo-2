@@ -61,6 +61,33 @@ def test_reconocer_clasico_rechaza_otras_letras(ruta, k):
     assert reconocer_clasico(np.rot90(cv2.imread(ruta), k)) == ('', 0, 0.0)
 
 
+def como_en_el_laboratorio(recorte, desenfoque):
+    """El recorte a 2 px/mm (lo que ve la cadena), algo desenfocado y con ruido."""
+    escala = 36 / max(recorte.shape[:2])
+    pequeno = cv2.resize(recorte, None, fx=escala, fy=escala, interpolation=cv2.INTER_AREA)
+    ruido = np.random.default_rng(0).normal(0, 5, pequeno.shape)
+    return np.clip(cv2.GaussianBlur(pequeno, (0, 0), desenfoque) + ruido, 0, 255).astype(np.uint8)
+
+
+@pytest.mark.parametrize('desenfoque', [0.5, 0.8, 1.2])
+def test_reconocer_clasico_con_la_resolucion_y_el_desenfoque_del_laboratorio(desenfoque):
+    # Los recortes de test/datos son más grandes y nítidos que los de la cámara de la bandeja
+    aciertos = 0
+    for ruta in DATOS:
+        letra, giro, _ = os.path.basename(ruta).split('_')
+        recorte = como_en_el_laboratorio(cv2.imread(ruta), desenfoque)
+        obtenida, giro_obtenido, _ = reconocer_clasico(recorte)
+        assert obtenida in ('', letra), ruta  # No leerla es malo; leer otra letra, peor
+        aciertos += obtenida == letra and giro_obtenido == (0 if letra == 'O' else int(giro[1]))
+    assert aciertos >= 0.85 * len(DATOS)
+
+
+@pytest.mark.parametrize('ruta', OTRAS, ids=os.path.basename)
+@pytest.mark.parametrize('desenfoque', [0.5, 0.8])
+def test_reconocer_clasico_rechaza_otras_letras_desenfocadas(ruta, desenfoque):
+    assert reconocer_clasico(como_en_el_laboratorio(cv2.imread(ruta), desenfoque)) == ('', 0, 0.0)
+
+
 @pytest.mark.skipif(not os.path.exists(MODELO_DL), reason=f'faltan los pesos {MODELO_DL} (Drive)')
 @pytest.mark.parametrize('ruta', DATOS, ids=os.path.basename)
 @pytest.mark.parametrize('k', range(4))

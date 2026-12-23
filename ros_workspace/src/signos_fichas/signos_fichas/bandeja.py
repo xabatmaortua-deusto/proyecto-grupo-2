@@ -36,6 +36,7 @@ CENTROS_MM = {0: (0.0, 0.0), 1: (ANCHO_MM, 0.0), 2: (0.0, FONDO_MM), 3: (ANCHO_M
 
 DETECTOR = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50))
 CALIBRACION = '~/ros_workspace/src/signos_bringup/config/camara_bandeja.yaml'
+ARUCO_MOVIDO_PX = 3.0  # si una esquina cambia más que esto, se ha movido la cámara o la bandeja
 ALPHA_ENTERA = 1.0  # al corregir se conserva la imagen entera: no se recorta ningún ArUco
 
 
@@ -78,20 +79,57 @@ def detectar_aruco(imagen):
             if int(i) in CENTROS_MM}
 
 
-def calcular_homografia(esquinas_px, minimo=3):
+class MemoriaAruco:
+    """
+    Recuerda dónde estaban los ArUco que ahora no se ven (los tapa un reflejo o una sombra).
+
+    La cámara y la bandeja están fijas, así que siguen en el mismo sitio. Se comprueba con los que
+    sí se ven: si alguno se ha movido, o ninguno se había visto antes, se olvida todo lo anterior.
+    """
+
+    def __init__(self):
+        self.vistos = {}
+
+    def completar(self, esquinas_px):
+        """Añade a los ArUco de esta imagen los recordados y devuelve {id: esquinas} con todos."""
+        cambios = [np.abs(esquinas - self.vistos[i]).max()
+                   for i, esquinas in esquinas_px.items() if i in self.vistos]
+        if not cambios or max(cambios) > ARUCO_MOVIDO_PX:
+            self.vistos = {}
+        self.vistos.update(esquinas_px)
+        return dict(self.vistos)
+
+
+def calcular_homografia(esquinas_px, minimo=3, matriz=None):
     """
     Calcula la homografía píxel -> mm con las esquinas de todos los ArUco que se ven.
 
     Con 3 ArUco (12 esquinas) sigue siendo fiable; con menos devuelve None. minimo=1 solo
     para hacer datasets con fotos donde se ve un ArUco: lejos de él el error crece.
+
+    matriz: la de la cámara, con la imagen ya corregida. Si no se ven los 4 ArUco, los que faltan
+    dejan parte de la bandeja sin sujetar y la homografía se deforma allí (con 2, hasta 7-8 mm de
+    error de media). Con la matriz se busca solo dónde está la cámara (6 números en vez de 8) y el
+    error baja a menos de la mitad.
     """
     if len(esquinas_px) < minimo:
         return None
     ids = sorted(esquinas_px)
     px = np.concatenate([esquinas_px[i] for i in ids])
     mm = np.concatenate([esquinas_mm(i) for i in ids])
+    if matriz is not None and len(ids) < len(CENTROS_MM):
+        return _homografia_de_la_pose(px, mm, matriz)
     homografia, _ = cv2.findHomography(px, mm)
     return homografia
+
+
+def _homografia_de_la_pose(px, mm, matriz):
+    """Homografía píxel -> mm a partir de la posición de la cámara respecto a la bandeja."""
+    puntos = np.c_[mm, np.zeros(len(mm), np.float32)]  # la bandeja es el plano z = 0
+    _, giro, posicion = cv2.solvePnP(puntos, px, matriz, None, flags=cv2.SOLVEPNP_IPPE)
+    giro, posicion = cv2.solvePnPRefineLM(puntos, px, matriz, None, giro, posicion)
+    ejes, _ = cv2.Rodrigues(giro)
+    return np.linalg.inv(matriz @ np.c_[ejes[:, 0], ejes[:, 1], posicion])
 
 
 def px_a_mm(homografia, puntos_px):

@@ -37,16 +37,22 @@ def reconocedor(metodo):
     return getattr(letras, f'reconocer_{metodo}')
 
 
-def procesar(imagen, metodo='clasico', calibracion=None, px_por_mm=PX_POR_MM, min_aruco=3):
+def procesar(imagen, metodo='clasico', calibracion=None, px_por_mm=PX_POR_MM, min_aruco=3,
+             memoria=None):
     """
     Pasa una foto de la cámara por la cadena completa.
 
-    Devuelve (fichas, enderezada), o (None, None) si no se ven al menos 3 ArUco.
+    Devuelve (fichas, enderezada), o (None, None) si no se ven al menos min_aruco ArUco.
+    memoria: MemoriaAruco, para una cámara fija; añade los ArUco que se vieron antes.
     """
     if metodo not in METODOS:
         raise ValueError(f'metodo tiene que ser clasico o dl, no {metodo}')
     imagen = corregir_lente(imagen, calibracion)
-    homografia = calcular_homografia(detectar_aruco(imagen), min_aruco)
+    matriz = None if calibracion is None else calibracion.matriz_corregida
+    esquinas = detectar_aruco(imagen)
+    if memoria is not None and len(esquinas) >= min_aruco:
+        esquinas = memoria.completar(esquinas)
+    homografia = calcular_homografia(esquinas, min_aruco, matriz)
     if homografia is None:
         return None, None
     enderezada = enderezar(imagen, homografia, px_por_mm)
