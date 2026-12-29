@@ -8,12 +8,12 @@ Máquina de estados (CLAUDE.md, apartado «Robot»)
 ------------------------------------------------
     IR_HOME ──llega──► ¿letra pendiente? ──sí──► ESPERA_FICHAS ──ficha──► COGER ──ok──► DEJAR
        ▲                      │ no                    │ ninguna            │ falla       │ ok
-       │                      ▼                       ▼                    │ N veces     │
+       │                      ▼                       ▼                    │             │
        │              ESPERA_PALABRA ◄─┐         SIN_FICHA ──X s──►        │             │
-       │               (o FIN si ya    │         ESPERA_FICHAS             ▼             │
-       │                está colocada) └── palabra terminada ──► ESPERA_FICHAS          │
-       │                                                              descartar ficha    │
-       └──────────────────────────────────────────────────────────────────────────────┘
+       │               (o FIN si ya    │         ESPERA_FICHAS             │             │
+       │                está colocada) └── palabra terminada              │             │
+       │                                   ──► ESPERA_FICHAS               ▼             │
+       └─────────────────────────────────────────────────────────────────────────────────┘
 
 - El robot NO coloca nada mientras la palabra se está deletreando: la persona puede borrar la
   última letra (gesto de la cara), así que hasta `terminada = true` la palabra puede cambiar.
@@ -25,19 +25,28 @@ Máquina de estados (CLAUDE.md, apartado «Robot»)
   la bandeja o no tener en cuenta la ficha que acaba de coger.
 - No se fía de una sola imagen: junta `n_detecciones` seguidas (combinar_detecciones) y se queda con
   la letra que más se repite y con la posición y el giro del medio.
-- Las fichas a más de `alcance` metros de la base no se eligen: el brazo no llega bien.
+- Las fichas a más de `alcance` metros de la base no se eligen: el brazo no llega bien. Tampoco las
+  que tienen otra justo donde bajan los dedos (estorba).
+- Si no consigue coger la ficha, vuelve a home y la mira otra vez antes de repetir: al cerrarse,
+  los dedos pueden haberla movido, y con la posición de antes quedaría torcida o ni la encontraría.
 - Las fichas ya colocadas no se vuelven a elegir aunque sigan apareciendo en la detección (el nodo
-  falso de fichas las publica siempre); tampoco las que han fallado `max_intentos` veces.
+  falso de fichas las publica siempre); tampoco las que han fallado `max_intentos` veces en el
+  mismo sitio.
+- Si ve fichas de la letra pero no puede coger ninguna, en `motivos` está por qué, para decirle a
+  la persona qué tiene que hacer.
 - Si falla al dejar una ficha, la ficha puede estar en la pinza o caída: ERROR y se para. Lo
   resuelve una persona (seguridad: nadie mete la mano mientras el robot se mueve).
 """
 from enum import Enum
-from math import hypot, pi, remainder
+from math import cos, hypot, pi, remainder, sin
 from statistics import median
 
 # Dos detecciones a menos de esto son la misma ficha. Las fichas miden 18 x 20 mm y se garantiza
 # una separación mínima entre ellas, así que 1 cm no confunde dos fichas distintas.
 TOLERANCIA_M = 0.01
+# Los dedos bajan a los dos lados de la letra. Chocan con otra ficha si su centro está a menos de
+# esto hacia los lados y hacia arriba o abajo (modelo de la pinza en MoveIt, 29-12: 39 y 15 mm)
+DEDOS_LADO_M, DEDOS_ARRIBA_M = 0.042, 0.017
 
 
 class Estado(Enum):
@@ -54,6 +63,14 @@ class Estado(Enum):
 def misma_ficha(a, b, tolerancia=TOLERANCIA_M):
     """Di si dos fichas (dicts con x, y en metros) están en el mismo sitio."""
     return hypot(a['x'] - b['x'], a['y'] - b['y']) < tolerancia
+
+
+def estorba(ficha, otra):
+    """Di si al bajar a por `ficha` los dedos chocarían con `otra`."""
+    dx, dy = otra['x'] - ficha['x'], otra['y'] - ficha['y']
+    c, s = cos(ficha['theta']), sin(ficha['theta'])
+    arriba, lado = dx * c + dy * s, dy * c - dx * s       # respecto a la letra de `ficha`
+    return abs(lado) < DEDOS_LADO_M and abs(arriba) < DEDOS_ARRIBA_M
 
 
 def elegir_ficha(fichas, letra, excluidas=(), tolerancia=TOLERANCIA_M):
@@ -109,15 +126,16 @@ class Orquestador:
         self.n_huecos, self.max_intentos = n_huecos, max_intentos
         self.n_detecciones, self.alcance = n_detecciones, alcance
         self.detecciones = []                 # las que lleva recibidas desde t_minimo
-        self.lejos = []                       # fichas de la letra que toca, pero fuera de alcance
+        self.motivos = []                     # por qué no se cogen las de la letra que toca que ve
         self.estado = Estado.IR_HOME          # lo primero, ir a home
         self.texto, self.terminada = '', False
         self.n_colocadas = 0
         self.colocadas = []                   # fichas ya colocadas (dónde estaban en la bandeja)
-        self.descartadas = []                 # fichas que no se han podido coger
+        self.fallidas = []                    # la ficha de cada intento de coger que ha fallado
         self.ficha = None                     # la que se está cogiendo o llevando
-        self.intentos = 0
+        self.intentos = 0                     # los que ya ha fallado con esa ficha
         self.t_minimo = None                  # solo vale una detección posterior a esto
+        self.ultimo_stamp = None              # el de la última detección que llega, valga o no
 
     # ------------------------------------------------------------------ consultas
     def letra_pendiente(self):
@@ -135,6 +153,22 @@ class Orquestador:
     def letras_sobrantes(self):
         """Letras de la palabra que no caben en los huecos (para avisar por log)."""
         return self.texto[self.n_huecos:]
+
+    def _fallos_en(self, ficha):
+        return sum(misma_ficha(ficha, f) for f in self.fallidas)
+
+    def _motivo(self, ficha, vistas):
+        """Por qué no se puede coger esa ficha, o None si se puede."""
+        def ya_colocada(f):
+            return any(misma_ficha(f, c) for c in self.colocadas)
+
+        if ya_colocada(ficha) or self._fallos_en(ficha) >= self.max_intentos:
+            return 'vetada'
+        if hypot(ficha['x'], ficha['y']) > self.alcance:
+            return 'lejos'
+        if any(estorba(ficha, f) for f in vistas if f is not ficha and not ya_colocada(f)):
+            return 'apretada'
+        return None
 
     # ------------------------------------------------------------------ eventos
     def palabra(self, texto, terminada):
@@ -163,18 +197,18 @@ class Orquestador:
 
     def fichas(self, fichas, stamp):
         """Llega un FichaArray por /signos/fichas, con el instante de su imagen."""
+        self.ultimo_stamp = stamp
         if self.estado != Estado.ESPERA_FICHAS or stamp <= self.t_minimo:
             return self.estado                # no toca, o es una imagen de antes de llegar
         self.detecciones.append(fichas)
         if len(self.detecciones) < self.n_detecciones:
             return self.estado
         vistas = combinar_detecciones(self.detecciones)
-        usadas = self.colocadas + self.descartadas
-        alcanzables = [f for f in vistas if hypot(f['x'], f['y']) <= self.alcance]
-        self.ficha = elegir_ficha(alcanzables, self.letra_pendiente(), usadas)
-        self.lejos = [f for f in vistas if f not in alcanzables
-                      and elegir_ficha([f], self.letra_pendiente(), usadas)]
-        self.intentos = 0
+        letra = self.letra_pendiente()
+        self.motivos = [self._motivo(f, vistas) for f in vistas
+                        if elegir_ficha([f], letra) and self._motivo(f, vistas)]
+        self.ficha = elegir_ficha([f for f in vistas if not self._motivo(f, vistas)], letra)
+        self.intentos = self._fallos_en(self.ficha) if self.ficha else 0
         self.estado = Estado.COGER if self.ficha else Estado.SIN_FICHA
         return self.estado
 
@@ -192,12 +226,10 @@ class Orquestador:
         if ok:
             self.estado = Estado.DEJAR
             return self.estado
-        self.intentos += 1
-        if self.intentos >= self.max_intentos:   # esta ficha no hay manera: se busca otra
-            self.descartadas.append(self.ficha)
-            self.ficha = None
-            self.estado = Estado.IR_HOME
-        return self.estado                        # si no, COGER otra vez la misma
+        self.fallidas.append(self.ficha)
+        self.ficha = None
+        self.estado = Estado.IR_HOME              # a mirarla otra vez, o a buscar otra
+        return self.estado
 
     def dejada(self, ok):
         """Resultado de dejar la ficha en self.hueco."""
@@ -210,6 +242,11 @@ class Orquestador:
         self.n_colocadas += 1
         self.ficha = None
         self.estado = Estado.IR_HOME              # vuelve a home antes de la siguiente
+        return self.estado
+
+    def averia(self):
+        """Algo ha dejado de funcionar (la pinza, MoveIt): el robot se para donde esté."""
+        self.estado = Estado.ERROR
         return self.estado
 
     # ------------------------------------------------------------------ interno

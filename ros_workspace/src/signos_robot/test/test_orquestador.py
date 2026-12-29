@@ -6,9 +6,13 @@ fichas.simulacion de mesa.yaml, con una segunda O para poder formar LOBO.
 
 Se ejecuta desde la carpeta signos_robot/ con:  python -m pytest test/test_orquestador.py
 """
+import os
 from math import isclose, pi
 
-from signos_robot.orquestador import Estado, Orquestador, combinar_detecciones, elegir_ficha, misma_ficha
+import yaml
+
+from signos_robot.orquestador import (Estado, Orquestador, combinar_detecciones, elegir_ficha,
+                                      estorba, misma_ficha)
 
 
 def ficha(letra, x, y, theta=0.0, confianza=1.0):
@@ -132,18 +136,67 @@ def test_sin_ficha_reintenta_con_una_deteccion_nueva():
     assert o.fichas(BANDEJA + [ficha('W', 0.0, 0.2)], stamp=5.5) == Estado.COGER
 
 
-def test_reintenta_coger_y_tras_n_fallos_busca_otra_ficha():
+def test_si_falla_al_coger_vuelve_a_mirar_y_tras_n_fallos_busca_otra_ficha():
     o = Orquestador(max_intentos=3)
     o.palabra('O', True)
     o.en_home(True, t=0.0)
     o.fichas(BANDEJA, stamp=1.0)
     primera = o.ficha
-    assert o.cogida(False) == Estado.COGER and o.ficha is primera   # reintenta la misma
-    assert o.cogida(False) == Estado.COGER
-    assert o.cogida(False) == Estado.IR_HOME                        # 3 fallos: se descarta
-    o.en_home(True, t=2.0)
-    o.fichas(BANDEJA, stamp=3.0)
+    for n in range(1, 3):                          # mira otra vez y reintenta la misma
+        assert o.cogida(False) == Estado.IR_HOME
+        assert o.en_home(True, t=2.0 * n) == Estado.ESPERA_FICHAS
+        assert o.fichas(BANDEJA, stamp=2.0 * n + 1) == Estado.COGER
+        assert misma_ficha(o.ficha, primera) and o.intentos == n
+    assert o.cogida(False) == Estado.IR_HOME       # 3 fallos: se descarta
+    o.en_home(True, t=6.0)
+    o.fichas(BANDEJA, stamp=7.0)
     assert o.estado == Estado.COGER and not misma_ficha(o.ficha, primera)
+    assert o.intentos == 0
+
+
+def test_reintenta_donde_esta_ahora_la_ficha_y_no_donde_estaba():
+    """Al fallar, los dedos pueden haberla movido: con la posición de antes quedaría torcida."""
+    o = Orquestador()
+    o.palabra('B', True)
+    o.en_home(True, t=0.0)
+    o.fichas([ficha('B', -0.130, 0.140, 0.0)], stamp=1.0)
+    o.cogida(False)
+    o.en_home(True, t=2.0)
+    o.fichas([ficha('B', -0.136, 0.143, 0.3)], stamp=3.0)
+    assert o.estado == Estado.COGER and o.intentos == 1
+    assert (o.ficha['x'], o.ficha['y'], o.ficha['theta']) == (-0.136, 0.143, 0.3)
+
+
+def test_dice_cuando_la_unica_ficha_es_una_que_ya_no_vale():
+    """No es lo mismo que no haya ninguna: la persona ve la ficha y tiene que saber qué hacer."""
+    b = ficha('B', -0.13, 0.14)
+    o = Orquestador(max_intentos=1)
+    o.palabra('B', True)
+    o.en_home(True, t=0.0)
+    o.fichas([b], stamp=1.0)
+    o.cogida(False)
+    o.en_home(True, t=2.0)
+    assert o.fichas([b], stamp=3.0) == Estado.SIN_FICHA
+    assert o.motivos == ['vetada']
+    o.reintentar(t=4.0)
+    movida = ficha('B', -0.15, 0.14)
+    assert o.fichas([movida], stamp=5.0) == Estado.COGER
+
+
+def test_averia_para_el_robot_en_cualquier_estado():
+    o = Orquestador()
+    o.palabra('B', True)
+    o.en_home(True, t=0.0)
+    o.fichas(BANDEJA, stamp=1.0)
+    assert o.estado == Estado.COGER
+    assert o.averia() == Estado.ERROR
+
+
+def test_apunta_la_ultima_deteccion_aunque_no_valga():
+    o = Orquestador()
+    assert o.ultimo_stamp is None
+    o.fichas(BANDEJA, stamp=1.0)                   # yendo a home: no vale, pero la cámara va bien
+    assert o.ultimo_stamp == 1.0
 
 
 def test_fallo_al_dejar_para_el_robot():
@@ -233,7 +286,53 @@ def test_no_va_a_por_una_ficha_fuera_de_alcance():
     o.palabra('L', True)
     o.en_home(True, t=0)
     assert o.fichas([lejos], stamp=1) == Estado.SIN_FICHA
-    assert o.lejos == [lejos]                      # para decirlo en el log
+    assert o.motivos == ['lejos']                  # para decirlo en el log
     o.reintentar(t=2)
     assert o.fichas([lejos, cerca], stamp=3) == Estado.COGER
     assert o.ficha['x'] == cerca['x']
+
+
+# ------------------------------------------------------------------ sitio para los dedos
+def test_una_ficha_al_lado_estorba_y_encima_de_la_letra_no():
+    """Los dedos bajan a los lados de la letra: con theta = 0, que mira a +X, son +Y y -Y."""
+    b = ficha('B', -0.13, 0.35)
+    assert estorba(b, ficha('A', -0.13, 0.35 + 0.030))         # justo donde baja un dedo
+    assert estorba(b, ficha('A', -0.13 + 0.010, 0.35 - 0.035))
+    assert not estorba(b, ficha('A', -0.13, 0.35 + 0.045))     # más allá del dedo
+    assert not estorba(b, ficha('A', -0.13 + 0.022, 0.35))     # pegada por arriba: ahí no bajan
+    girada = ficha('B', -0.13, 0.35, pi / 2)                   # ahora los lados son +X y -X
+    assert estorba(girada, ficha('A', -0.13 + 0.030, 0.35))
+    assert not estorba(girada, ficha('A', -0.13, 0.35 + 0.030))
+
+
+def test_si_puede_elige_una_ficha_con_sitio_para_los_dedos():
+    apretada, vecina = ficha('B', -0.13, 0.33), ficha('A', -0.13, 0.36)
+    libre = ficha('B', -0.18, 0.40)
+    o = Orquestador()
+    o.palabra('B', True)
+    o.en_home(True, t=0)
+    assert o.fichas([apretada, vecina], stamp=1) == Estado.SIN_FICHA
+    assert o.motivos == ['apretada']
+    o.reintentar(t=2)
+    assert o.fichas([apretada, vecina, libre], stamp=3) == Estado.COGER and o.ficha == libre
+
+
+def test_una_ficha_ya_cogida_no_estorba_aunque_se_siga_publicando():
+    """El nodo falso de fichas las publica siempre todas."""
+    b, a = ficha('B', -0.13, 0.33), ficha('A', -0.13, 0.363, pi / 2)
+    o = Orquestador()
+    o.palabra('AB', True)
+    o.en_home(True, t=0)
+    assert o.fichas([b, a], stamp=1) == Estado.COGER and o.ficha == a
+    o.cogida(True)
+    o.dejada(True)
+    o.en_home(True, t=2)
+    assert o.fichas([b, a], stamp=3) == Estado.COGER and o.ficha == b
+
+
+def test_las_fichas_de_ejemplo_tienen_sitio():
+    paquetes = os.path.join(os.path.dirname(__file__), '..', '..')
+    ruta = os.path.join(paquetes, 'signos_bringup', 'config', 'mesa.yaml')
+    with open(ruta, encoding='utf-8') as f:
+        ejemplo = yaml.safe_load(f)['fichas']['simulacion']
+    assert not any(estorba(a, b) for a in ejemplo for b in ejemplo if a is not b)

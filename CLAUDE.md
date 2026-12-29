@@ -119,8 +119,8 @@ Es una máquina de estados con un único nodo orquestador:
 2. Va a `home` (fuera del campo de la cámara de la bandeja) y espera una `FichaArray` con `stamp` posterior a su llegada.
    Se vuelve a detectar **antes de cada ficha**, y se juntan varias detecciones seguidas (`n_detecciones`).
 3. Elige una ficha con esa letra que esté dentro de `alcance`. Si no hay ninguna, avisa por log, se queda en `home` y lo reintenta cada X s.
-4. Coge la ficha: se acerca por encima, baja con velocidad reducida, cierra la pinza, comprueba el agarre (el driver devuelve
-   "agarre detectado") y sube. Si falla, lo reintenta hasta N veces.
+4. Coge la ficha: se acerca por encima, baja con velocidad reducida, cierra la pinza, comprueba el agarre (con la anchura
+   medida de la pinza) y sube. Si falla, vuelve al paso 2 (mira otra vez la bandeja) y lo reintenta hasta N veces.
 5. Gira según `theta`, la deja en el hueco `n` con velocidad reducida y vuelve a `home`.
 
 - Hay dos factores de velocidad como parámetros: uno general y otro de aproximación (coger/dejar), más bajo. Se empieza con valores bajos (≤ 0,1).
