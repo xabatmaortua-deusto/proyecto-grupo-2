@@ -56,6 +56,7 @@ que el robot espera unos 8 s; en el log van saliendo `Palabra en curso: «B»`, 
 El orquestador pone él mismo la escena (con las fichas de ejemplo en simulación) y avisa en el log de cada paso:
 `Busco una B para el hueco 0…`, `Cojo la B…`, `Dejo la B en el hueco 0`, `Voy a home`… y al final
 `Palabra «BOLA» colocada`. Si algo falla al ir a home o al dejar una ficha, dice `ERROR` y el robot se queda quieto.
+Qué hacer en cada caso, en [`ESTABILIDAD.md`](ESTABILIDAD.md).
 
 ## Todo con un comando (R2)
 
@@ -84,9 +85,10 @@ ros2 launch signos_bringup sistema.launch.py simulacion:=false palabra:=BO  # ro
 ```
 
 - Para probar los nodos reales de uno en uno (Fase 2 de `TAREAS.md`): primero uno real y el otro falso.
-- El nodo real de fichas todavía no existe: con `fichas:=clasico|dl` el launch falla hasta que el Equipo 9 lo añada
-  con el nombre `nodo_fichas` y el parámetro `metodo`. El `nodo_gestos` de `main` publica BOLA fijo y aún no usa
-  `metodo`.
+- Con `fichas:=clasico` hay que lanzar antes la cámara de la bandeja, en otra terminal:
+  `ros2 launch signos_bringup camara_bandeja.launch.py fps:=10.0 visor:=false`.
+- El `nodo_gestos` que hay aquí publica BOLA fijo y aún no usa `metodo`.
+- Si un nodo se para solo, sale `¡ATENCIÓN! Se ha parado…`. El de la pinza, además, se vuelve a lanzar.
 - Con `simulacion:=false`, antes de mover el robot, la lista de seguridad y los pasos de `docs/ROBOT_REAL.md` (R4).
 - Al cerrar con Ctrl+C salen avisos (`KeyboardInterrupt` en los nodos falsos, `cannot use Destroyable` en el
   orquestador, `move_group … escalating to SIGTERM`). Son del apagado y no afectan.
@@ -144,7 +146,8 @@ dos cosas. Con 40 mm, el último hueco queda en (0.065, 0.25), a 26 cm de la bas
 - `palabra:=BOLA`: BOLA colocada entera con un solo comando, en unos 2 min 15 s (unos 30 s por letra).
 - **Fallo al arrancar, arreglado:** algunas veces el orquestador acababa en `ERROR` justo después de `Voy a home`.
   `move_group` responde antes de que el robot active `scaled_joint_trajectory_controller`, y el primer movimiento
-  fallaba. Ahora el orquestador espera a que ese controlador esté activo (`Esperando a que el robot active…`).
+  fallaba. Ahora el orquestador espera a que ese controlador esté activo
+  (`Esperando a que el robot acepte movimientos…`).
   Después del arreglo, 3 de 3 ejecuciones seguidas con BOLA colocada.
 - `gestos:=clasico` y `gestos:=dl` lanzan `nodo_gestos`; `fichas:=clasico|dl` falla porque falta `nodo_fichas`; un
   valor mal escrito (`gestos:=clasica`) da error con los valores válidos.
