@@ -16,11 +16,15 @@ con el ArUco 0 -> 1 hacia +X de world, y el nodo avisa de que las posiciones son
 """
 
 import os
+import time
 
 from signos_fichas.bandeja import ANCHO_MM, bandeja_a_world, CALIBRACION, FONDO_MM
 
 TOPIC_IMAGEN = '/camara_bandeja/image_raw'
 TOPIC_FICHAS = '/signos/fichas'
+# Como mucho 5 imágenes por segundo: el robot junta 5 por ficha, y mirar todas las que manda la
+# cámara ocupa dos núcleos del ordenador que también mueve el brazo
+PERIODO_S = 0.2
 
 
 def colocacion_de_config(config):
@@ -99,8 +103,13 @@ def main():
     puente = CvBridge()
     memoria = MemoriaAruco()
     publicador = nodo.create_publisher(FichaArray, TOPIC_FICHAS, 10)
+    anterior = 0.0
 
     def recibir(mensaje):
+        nonlocal anterior
+        if time.monotonic() - anterior < PERIODO_S:
+            return
+        anterior = time.monotonic()
         imagen = puente.imgmsg_to_cv2(mensaje, desired_encoding='bgr8')
         try:
             fichas, enderezada = procesar(imagen, metodo, calibracion, min_aruco=min_aruco,

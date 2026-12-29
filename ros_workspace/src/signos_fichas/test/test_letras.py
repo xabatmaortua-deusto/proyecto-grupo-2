@@ -18,6 +18,11 @@ DATOS = sorted(glob.glob(os.path.join(os.path.dirname(__file__), 'datos', '*.png
 OTRAS = sorted(glob.glob(os.path.join(os.path.dirname(__file__), 'datos', 'otras', '*.png')))
 
 
+def giro_derecho(letra, giro, recorte):
+    """El giro que tiene que dar reconocer_clasico. El de la O sale de la forma de la ficha."""
+    return int(recorte.shape[1] > recorte.shape[0]) if letra == 'O' else giro % 4
+
+
 def test_hay_recortes_de_prueba():
     assert len(DATOS) >= 10
 
@@ -52,7 +57,9 @@ def test_sin_letra():
 @pytest.mark.parametrize('ruta', DATOS, ids=os.path.basename)
 def test_reconocer_clasico_con_fichas_reales(ruta):
     letra, giro, _ = os.path.basename(ruta).split('_')
-    assert reconocer_clasico(cv2.imread(ruta)) == (letra, 0 if letra == 'O' else int(giro[1]), 1.0)
+    recorte = cv2.imread(ruta)
+    derecho = giro_derecho(letra, int(giro[1]), recorte)
+    assert reconocer_clasico(recorte) == (letra, derecho, 1.0)
 
 
 @pytest.mark.parametrize('ruta', OTRAS, ids=os.path.basename)
@@ -78,7 +85,8 @@ def test_reconocer_clasico_con_la_resolucion_y_el_desenfoque_del_laboratorio(des
         recorte = como_en_el_laboratorio(cv2.imread(ruta), desenfoque)
         obtenida, giro_obtenido, _ = reconocer_clasico(recorte)
         assert obtenida in ('', letra), ruta  # No leerla es malo; leer otra letra, peor
-        aciertos += obtenida == letra and giro_obtenido == (0 if letra == 'O' else int(giro[1]))
+        esperado = giro_derecho(letra, int(giro[1]), recorte)
+        aciertos += (obtenida, giro_obtenido) == (letra, esperado)
     assert aciertos >= 0.85 * len(DATOS)
 
 
@@ -102,9 +110,9 @@ def test_lee_la_o_y_la_w_con_canto_oscuro_y_trazo_flojo(letra):
     for ruta in DATOS:
         real, giro, _ = os.path.basename(ruta).split('_')
         for k in range(4 if real == letra else 0):
-            derecho = 0 if letra == 'O' else (int(giro[1]) - k) % 4
             for flojo in (0.6, 0.45):
                 recorte = con_canto_y_trazo_flojo(np.rot90(cv2.imread(ruta), k), flojo)
+                derecho = giro_derecho(letra, int(giro[1]) - k, recorte)
                 lecturas.append((reconocer_clasico(recorte)[:2], (letra, derecho)))
     assert all(leida in (('', 0), buena) for leida, buena in lecturas)
     assert sum(leida == buena for leida, buena in lecturas) >= 0.95 * len(lecturas)
