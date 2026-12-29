@@ -22,8 +22,10 @@ de MoveIt, espera a la palabra terminada y la coloca ficha a ficha. Todos leen e
 """
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
+                            LogInfo, RegisterEventHandler, TimerAction)
 from launch.conditions import IfCondition, UnlessCondition
+from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (AndSubstitution, EqualsSubstitution, LaunchConfiguration,
                                   NotEqualsSubstitution, PathJoinSubstitution)
@@ -32,6 +34,25 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 METODOS = ['falso', 'clasico', 'dl']
+
+
+def al_pararse(evento, contexto):
+    """
+    Avisa de que un nodo se ha parado solo. A la pinza, además, la vuelve a lanzar.
+
+    rg2_driver se para con cualquier fallo de red y sin él no se puede ni coger ni soltar. El
+    orquestador lo espera y repite la orden que estaba a medias.
+    """
+    if contexto.is_shutdown or evento.returncode == 0:
+        return None
+    nombre = evento.process_name
+    acciones = [LogInfo(msg=f'¡ATENCIÓN! Se ha parado {nombre} (código {evento.returncode}): '
+                            'el motivo está justo encima')]
+    if 'rg2_control_node' in nombre:
+        acciones.append(TimerAction(period=2.0, actions=[
+            LogInfo(msg='Vuelvo a lanzar la pinza'),
+            ExecuteProcess(cmd=evento.cmd, output='screen')]))
+    return acciones
 
 
 def generate_launch_description():
@@ -89,6 +110,7 @@ def generate_launch_description():
                                           'cada 2 s. Vacía: deletrear con ros2 run '
                                           'signos_bringup gestos_falsos'),
         DeclareLaunchArgument('launch_rviz', default_value='true', description='¿Lanzar RViz?'),
+        RegisterEventHandler(OnProcessExit(on_exit=al_pararse)),
         robot_simulado, robot_real,
         fichas_falsas, fichas_reales, gestos_falsos, gestos_reales,
         orquestador,

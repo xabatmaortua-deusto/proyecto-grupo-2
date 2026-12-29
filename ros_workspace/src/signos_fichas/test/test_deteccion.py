@@ -42,6 +42,42 @@ def test_clasico_sin_fichas_no_detecta_nada():
     assert detectar_clasico(enderezada) == []
 
 
+def cerca_de(ficha, forma, radio_mm):
+    """Máscara de lo que está a menos de radio_mm del centro de la ficha."""
+    v, u = np.indices(forma[:2]) / PX_POR_MM
+    return np.hypot(u - ficha['x'], v - ficha['y']) < radio_mm
+
+
+@pytest.mark.parametrize('semilla', range(3))
+def test_clasico_con_la_mesa_mas_clara_que_la_bandeja(semilla):
+    # La cámara ve la mesa alrededor de la bandeja. Si es clara, su contorno rodea a las fichas
+    enderezada, verdad = enderezada_sintetica(semilla)
+    bandeja = np.zeros(enderezada.shape[:2], bool)
+    for f in verdad:
+        bandeja |= cerca_de(f, enderezada.shape, 22)
+    enderezada[~bandeja] = 190
+    comprobar(detectar_clasico(enderezada), verdad)
+
+
+@pytest.mark.parametrize('semilla', range(3))
+def test_clasico_con_unas_fichas_en_sombra_y_otras_no(semilla):
+    # Un solo umbral para todas se queda entre las claras y las oscuras, y estas se pierden
+    enderezada, verdad = enderezada_sintetica(semilla)
+    for f in verdad[::2]:
+        sombra = cerca_de(f, enderezada.shape, 16)
+        enderezada[sombra] = (enderezada[sombra] * 0.5).astype(np.uint8)
+    comprobar(detectar_clasico(enderezada), verdad)
+
+
+def test_clasico_no_da_por_suelta_una_ficha_pegada_a_otra():
+    # Entre dos fichas pegadas solo hay una junta algo más oscura: los dedos no caben
+    enderezada = np.full((500, 600, 3), 40, np.uint8)
+    cv2.rectangle(enderezada, (260, 230), (296, 270), (220, 220, 220), -1)
+    cv2.rectangle(enderezada, (298, 230), (334, 270), (220, 220, 220), -1)
+    enderezada[230:271, 297] = 205
+    assert detectar_clasico(enderezada) == []
+
+
 @pytest.mark.parametrize('semilla', range(3))
 def test_recorte_y_giro_dan_la_theta_real(semilla):
     # Con el giro k correcto, np.rot90(recorte, k) deja la raya abajo y theta_en_bandeja

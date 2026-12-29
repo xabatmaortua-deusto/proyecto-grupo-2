@@ -6,8 +6,8 @@ from math import atan2, cos, isclose, pi, radians
 import yaml
 
 from signos_robot.geometria import (alturas, base_para, cierre_coger, cierre_dejar, desvio, girar_z, giro_maximo,
-                                    mas_cercana, misma_postura, muneca, normalizar, objeto_cercano, posicion_hueco,
-                                    postura_encima)
+                                    mas_cercana, misma_postura, muneca, muy_girado, normalizar, objeto_cercano,
+                                    posicion_hueco, postura_encima, rotar)
 
 RUTA_MESA = os.path.join(os.path.dirname(__file__), "..", "..", "signos_bringup", "config", "mesa.yaml")
 
@@ -48,6 +48,14 @@ def test_girar_z_suma_giros():
     # Pinza hacia abajo: girar en Z no la inclina
     abajo = girar_z((1.0, 0.0, 0.0, 0.0), 0.7)
     assert isclose(abajo[0] ** 2 + abajo[1] ** 2, 1.0, abs_tol=1e-9)
+
+
+def test_rotar_un_vector():
+    girado = rotar(girar_z((0.0, 0.0, 0.0, 1.0), pi / 2), (1.0, 0.0, 0.5))
+    assert all(isclose(a, b, abs_tol=1e-9) for a, b in zip(girado, (0.0, 1.0, 0.5)))
+    # Con la pinza hacia abajo (media vuelta en X), lo que era +Y y +Z pasa a ser -Y y -Z
+    boca_abajo = rotar((1.0, 0.0, 0.0, 0.0), (1.0, 2.0, 3.0))
+    assert all(isclose(a, b, abs_tol=1e-9) for a, b in zip(boca_abajo, (1.0, -2.0, -3.0)))
 
 
 def test_huecos_en_fila_y_alcanzables():
@@ -128,3 +136,18 @@ def test_los_huecos_y_las_fichas_de_ejemplo_estan_al_alcance():
     sitios = [posicion_hueco(config, n) for n in range(config["orquestador"]["n_huecos"])]
     sitios += [(f["x"], f["y"]) for f in config["fichas"]["simulacion"]]
     assert all((x ** 2 + y ** 2) ** 0.5 < config["robot"]["alcance"] for x, y in sitios)
+
+
+def test_no_va_a_home_si_el_brazo_tendria_que_dar_una_vuelta():
+    home = [0.0, -pi / 2, -pi / 2, -pi / 2, pi / 2, 0.0]
+
+    def girado(articulacion, grados):
+        return [a + radians(grados) if n == articulacion else a for n, a in enumerate(home)]
+
+    assert not muy_girado(home, home)
+    assert not muy_girado([radians(-89), *home[1:]], home)      # Sobre la palabra
+    assert not muy_girado(girado(5, 180), home)                 # La muñeca gira hasta media vuelta al dejar
+    assert not muy_girado([0.0, -pi / 2, 0.0, -pi / 2, 0.0, 0.0], home)  # Vertical: así arranca la simulación
+    assert muy_girado(girado(0, 300), home) and muy_girado(girado(0, -300), home)  # Una vuelta de más
+    assert muy_girado(girado(0, 179), home)                     # Mirando hacia atrás
+    assert muy_girado(girado(3, 360), home)

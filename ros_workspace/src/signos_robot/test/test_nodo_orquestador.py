@@ -9,7 +9,8 @@ Se ejecuta desde la carpeta signos_robot/ con:  python -m pytest test/test_nodo_
 import threading
 from types import SimpleNamespace
 
-from signos_robot.nodo_orquestador import (bucle, config_orquestador, controlador_activo,
+from signos_robot.esperas import Averia, controlador_activo
+from signos_robot.nodo_orquestador import (aviso_fichas, bucle, config_orquestador, describir,
                                            fichas_de_mensaje)
 from signos_robot.orquestador import Estado, Orquestador
 
@@ -90,8 +91,8 @@ def test_reintenta_coger_y_lo_dice_en_el_log():
     robot = RobotFalso(fallos={'coger': 1})
     final, log = ejecutar(Orquestador(max_intentos=3), robot, [('B', True)])
     assert final == Estado.FIN
-    assert robot.ordenes[:3] == ['home', 'coger B', 'coger B']
-    assert 'No la he cogido: lo vuelvo a intentar' in log
+    assert robot.ordenes[:4] == ['home', 'coger B', 'home', 'coger B']   # mira antes de repetir
+    assert 'No la he cogido: vuelvo a mirar la bandeja' in log
     assert 'Cojo la B (intento 2 de 3)' in log
 
 
@@ -131,6 +132,62 @@ def test_fallo_al_ir_a_home_es_error():
     robot = RobotFalso(fallos={'home': 1})
     final, _ = ejecutar(Orquestador(), robot, [('B', True)])
     assert final == Estado.ERROR and robot.ordenes == ['home']
+
+
+def test_una_averia_para_el_robot_y_dice_cual():
+    robot = RobotFalso()
+
+    def coger(ficha):
+        raise Averia('La pinza no se abre')
+
+    robot.coger = coger
+    final, log = ejecutar(Orquestador(), robot, [('B', True)])
+    assert final == Estado.ERROR and robot.ordenes == ['home']
+    assert log[-2] == 'La pinza no se abre' and log[-1].startswith('ERROR')
+
+
+def test_avisa_si_no_llegan_detecciones():
+    """Sin cámara o sin ver los ArUco, el robot no puede quedarse esperando sin decir por qué."""
+    orq, reloj, log = Orquestador(), {'t': 0.0}, []
+    orq.palabra('B', True)
+
+    def esperar(segundos):
+        reloj['t'] += segundos
+        if reloj['t'] > 25:                        # se arregla a los 25 s
+            orq.fichas(BANDEJA, stamp=reloj['t'])
+
+    final = bucle(orq, RobotFalso(), threading.Lock(), lambda: reloj['t'], esperar, 5.0,
+                  log.append)
+    avisos = [t for t in log if '/signos/fichas' in t]
+    assert final == Estado.FIN and len(avisos) == 2     # a los 10 y a los 20 s
+    assert 'todavía no ha llegado ninguna' in avisos[0]
+
+
+def test_dice_de_cuando_es_la_ultima_deteccion():
+    orq = Orquestador()
+    orq.fichas(BANDEJA, stamp=100.0)
+    assert 'hace 32 s' in aviso_fichas(orq, 132.0)
+
+
+def test_no_cojo_la_que_veo_dice_que_hacer():
+    orq = Orquestador(max_intentos=1)
+    orq.palabra('B', True)
+    orq.en_home(True, 0.0)
+    orq.fichas(BANDEJA, 1.0)
+    orq.cogida(False)
+    orq.en_home(True, 2.0)
+    orq.fichas(BANDEJA, 3.0)
+    assert orq.estado == Estado.SIN_FICHA
+    assert 'movedla' in describir(orq)
+
+
+def test_dice_que_separen_las_fichas_si_los_dedos_no_caben():
+    orq = Orquestador()
+    orq.palabra('B', True)
+    orq.en_home(True, 0.0)
+    b, a = dict(BANDEJA[0]), dict(BANDEJA[3], x=-0.13, y=0.23)
+    orq.fichas([b, a], 1.0)
+    assert orq.estado == Estado.SIN_FICHA and 'separadlas' in describir(orq)
 
 
 def test_config_usa_lo_de_mesa_yaml_y_completa_lo_que_falta():

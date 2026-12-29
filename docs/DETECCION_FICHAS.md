@@ -44,18 +44,22 @@ menos 3 px de diferencia), pero hay que confirmarlo con las fichas reales antes 
 
 ## Método clásico (solo OpenCV)
 
-La bandeja es negra mate y las fichas de madera clara, así que la diferencia de **brillo** basta para separarlas.
+Las fichas de madera son más claras que lo que tienen alrededor, así que la diferencia de **brillo** basta para
+separarlas.
 
 1. **Brillo**: canal V de HSV (el máximo de B, G y R). No se usa el tono, para no depender del color exacto de
    la madera ni de la luz.
 2. **Fuera los ArUco**: los marcadores y su papel blanco también son claros. Se quita un cuadrado de
    `LADO_ARUCO_MM / 2 + MARGEN_ARUCO_MM` (40 + 10 mm) alrededor del centro de cada uno; ahí no puede haber fichas.
-3. **Umbral de Otsu** sobre el resto. Si no hay fichas, Otsu partiría el ruido del fondo en dos, así que se exige
-   además que el umbral esté al menos `CONTRASTE_MIN` (40 niveles) por encima de la mediana, que es el fondo.
-4. **Apertura** 3 × 3 para quitar puntos sueltos y **`findContours` externos**: los agujeros de la letra no importan.
+3. **Un umbral cada `PASO_UMBRAL` (16) niveles de brillo**, y no uno para toda la imagen: una ficha en sombra puede
+   ser más oscura que la mesa o que el cartón donde da un reflejo.
+4. **`findContours` con `RETR_LIST`**, que devuelve también los contornos de dentro. Con los externos, si la mesa es
+   clara su contorno rodea a todas las fichas y no sale ninguna.
 5. **Filtro de forma** con `minAreaRect`: lados a ±4 mm de 18 × 20 mm y el contorno tiene que llenar al menos el
    85 % del rectángulo. Así se descartan los brillos, los trozos de papel y dos fichas que se tocan.
-6. `minAreaRect` da el centro y el ángulo, y `warpAffine` saca el recorte alineado.
+6. Cada ficha sale en los umbrales que la separan de su fondo. Se queda el **rectángulo del umbral de en medio**, que
+   da el borde más fiable. Si solo sale en uno (`UMBRALES_MIN`), se descarta: está pegada a otra cosa.
+7. `minAreaRect` da el centro y el ángulo, y `warpAffine` saca el recorte alineado.
 
 Los umbrales están al principio de `deteccion.py` y hay que ajustarlos con las fotos reales.
 
@@ -181,6 +185,18 @@ python3 -m signos_fichas.evaluar_deteccion ros_workspace/datasets/fichas/test/20
 | Ajuste | Umbrales a mano (`deteccion.py`) | Datos; el refinado sigue usando el contraste |
 | Dependencias | Solo OpenCV | ultralytics + PyTorch (mejor con GPU) |
 | Si falla | Se ve en qué paso (umbral, tamaño, forma) | Difícil de explicar |
+
+**Clásico con varios umbrales (29-12).** Hasta entonces usaba un solo umbral (Otsu) para toda la imagen y se perdían
+las fichas en sombra o, si la mesa salía más clara que el umbral, todas:
+
+| Fichas sueltas encontradas | Un umbral | Varios umbrales |
+|---|---|---|
+| Fotos reales del 23-11 (66) | 63 | **66** |
+| Escenas simuladas, luz normal (140) | 107 | **140** |
+| Escenas simuladas, luz dura: sombras y mesa clara (210) | 126 | **210** |
+
+Ninguna falsa en ningún caso, y el mismo error del centro (0,6 mm de media en las simuladas). Tarda unos 60-80 ms por
+imagen en vez de 15; el nodo mira 5 imágenes por segundo como mucho. De las 34 fichas que se tocan ahora encuentra 5.
 
 ## Probarlo con fotos
 

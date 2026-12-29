@@ -38,6 +38,8 @@ def generate_launch_description():
     camara = Node(
         package='usb_cam', executable='usb_cam_node_exe', name='usb_cam',
         namespace='camara_bandeja', output='screen',
+        # Se para si la cámara deja de responder unos segundos (cable, usbipd...): se relanza
+        respawn=True, respawn_delay=2.0,
         parameters=[{
             'video_device': LaunchConfiguration('dispositivo'),
             'pixel_format': LaunchConfiguration('formato_pixel'),

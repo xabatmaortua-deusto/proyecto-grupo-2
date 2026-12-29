@@ -6,7 +6,8 @@ Las fichas reales son de Scrabble: no tienen raya, así que el giro sale de la f
 Clásico: se saca la máscara de la letra y se compara con una plantilla de cada letra en sus 4 giros
 (y un poco inclinada, por si el recorte no está recto). Gana la que más se parece, y las dos cosas,
 letra y giro, salen a la vez. Las plantillas son los trazos de cada letra (TRAZOS), copiados de la
-tipografía de las fichas. La O es simétrica: su giro no se puede saber y se devuelve 0.
+tipografía de las fichas. La O es simétrica: su giro sale de la ficha, que es más larga a lo alto
+de la letra, y no se sabe si está boca abajo.
 Las letras fuera del alcance (E, F...) se parecen poco a todas y se rechazan; la C, la D y la G,
 que se parecen a la O, tienen su propia plantilla para poder rechazarlas. A una letra se le pide
 más parecido si no tiene los agujeros que le tocan (A 1, B 2, O 1): puede ser otra.
@@ -95,6 +96,9 @@ def reconocer_clasico(recorte):
     letra, giro, parecido, minimo = _leer(recorte)
     if letra not in AGUJEROS or parecido < minimo:
         return '', 0, 0.0
+    if letra == 'O':
+        alto, ancho = recorte.shape[:2]
+        giro = int(ancho > alto)
     return letra, giro, 1.0
 
 
@@ -138,7 +142,8 @@ def _parecido_minimo(letra, n_agujeros):
 def _mas_parecida(mascara, solo_letra=None):
     """(letra, giro, parecido) de la plantilla que más se parece. solo_letra: solo las de esa."""
     clases, plantillas = _plantillas()
-    parecidos = plantillas @ _vector(mascara)
+    # Sin @: el numpy de pip lo reparte entre todos los núcleos y se los quita al control del robot
+    parecidos = (plantillas * _vector(mascara)).sum(axis=1)
     if solo_letra:
         parecidos = np.where([letra == solo_letra for letra, _ in clases], parecidos, -1)
     mejor = int(np.argmax(parecidos))

@@ -3,8 +3,8 @@ Detección de fichas en la bandeja enderezada: centro (mm), ángulo y recorte al
 
 Es la etapa 2 de docs/PLAN_FICHAS.md, con dos versiones que devuelven lo mismo:
 
-- detectar_clasico: solo OpenCV. La madera es clara y el fondo de la bandeja oscuro, así que
-  basta un umbral (Otsu) sobre el brillo, findContours y minAreaRect, filtrando por tamaño.
+- detectar_clasico: solo OpenCV. La madera es más clara que el fondo de la bandeja: umbrales
+  sobre el brillo, findContours y minAreaRect, y se queda lo que tiene la medida de una ficha.
 - detectar_dl: YOLO (una clase, "ficha") da una caja por ficha y, dentro de cada caja, el
   mismo minAreaRect da el centro y el ángulo exactos.
 
@@ -40,6 +40,8 @@ LARGO_FICHA_MM = 20.0
 TOLERANCIA_MM = 4.0  # diferencia admitida con las medidas de la ficha
 RELLENO_MIN = 0.85  # área del contorno / área de su rectángulo: las fichas son rectángulos
 CONTRASTE_MIN = 40  # la madera tiene que ser al menos así de más clara que el fondo (0..255)
+PASO_UMBRAL = 16  # detectar_clasico prueba un umbral cada tantos niveles de brillo
+UMBRALES_MIN = 2  # en cuántos se tiene que ver la ficha: si está pegada a otra, solo en uno
 MARGEN_ARUCO_MM = 10.0  # papel blanco alrededor de cada ArUco: ahí no se buscan fichas
 MARGEN_RECORTE_MM = 0.5  # el recorte se hace un poco hacia dentro para no meter fondo
 MARGEN_CAJA_MM = 3.0  # DL: se amplía la caja de YOLO antes de buscar la ficha dentro
@@ -55,15 +57,35 @@ def theta_en_bandeja(angulo, giro):
 
 
 def detectar_clasico(enderezada, px_por_mm=PX_POR_MM):
-    """Detecta las fichas con un umbral sobre el brillo: la madera es clara y el fondo oscuro."""
-    contornos, _ = cv2.findContours(zonas_claras(enderezada, px_por_mm), cv2.RETR_EXTERNAL,
-                                    cv2.CHAIN_APPROX_SIMPLE)
-    fichas = []
-    for contorno in contornos:
-        rect = _rectangulo_de_ficha(contorno, px_por_mm)
-        if rect is not None:
-            fichas.append(_ficha(enderezada, rect, px_por_mm, 1.0))
-    return fichas
+    """
+    Detecta las fichas: manchas más claras que lo de alrededor y con la medida de una ficha.
+
+    Un solo umbral no vale para todas: una ficha en sombra puede ser más oscura que la mesa, o que
+    el cartón donde da un reflejo. Se prueban muchos y cada ficha sale en los que la separan de su
+    fondo; se mide en el de en medio, que da el borde más fiable.
+    """
+    brillo = cv2.cvtColor(enderezada, cv2.COLOR_BGR2HSV)[:, :, 2]
+    brillo[~fuera_de_los_aruco(brillo.shape, px_por_mm)] = 0
+    lado_min = (ANCHO_FICHA_MM - TOLERANCIA_MM) * px_por_mm
+    vistas = []  # una lista por ficha: su rectángulo en cada umbral en el que sale
+    for umbral in range(PASO_UMBRAL, 256, PASO_UMBRAL):
+        # RETR_LIST y no EXTERNAL: si la mesa es clara, su contorno rodea a todas las fichas
+        contornos, _ = cv2.findContours((brillo > umbral).astype(np.uint8), cv2.RETR_LIST,
+                                        cv2.CHAIN_APPROX_SIMPLE)
+        for contorno in contornos:
+            if min(cv2.boundingRect(contorno)[2:]) < lado_min:  # casi todos: motas de ruido
+                continue
+            rect = _rectangulo_de_ficha(contorno, px_por_mm)
+            if rect is None:
+                continue
+            for vista in vistas:
+                if math.dist(vista[0][0], rect[0]) < ANCHO_FICHA_MM / 2 * px_por_mm:
+                    vista.append(rect)
+                    break
+            else:
+                vistas.append([rect])
+    return [_ficha(enderezada, vista[len(vista) // 2], px_por_mm, 1.0)
+            for vista in vistas if len(vista) >= UMBRALES_MIN]
 
 
 def zonas_claras(enderezada, px_por_mm=PX_POR_MM):

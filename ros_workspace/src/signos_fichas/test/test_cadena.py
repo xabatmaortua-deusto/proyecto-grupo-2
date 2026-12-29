@@ -66,26 +66,41 @@ def pegar_ficha(imagen, h_mm_a_px, recorte, x, y, theta):
     imagen[mascara] = pegada[mascara]
 
 
+def pegar_letra(imagen, verdad, letra, x, y, theta):
+    """Pega una ficha real de esa letra (recorte de test/datos)."""
+    datos = os.path.join(os.path.dirname(__file__), 'datos')
+    ruta = sorted(glob.glob(os.path.join(datos, f'{letra}_g*_*.png')))[0]
+    giro = int(os.path.basename(ruta).split('_')[1][1:])  # rot90(recorte, giro): derecha
+    recorte = np.ascontiguousarray(np.rot90(cv2.imread(ruta), giro))
+    pegar_ficha(imagen, np.array(verdad['h_mm_a_px']), recorte, x, y, theta)
+
+
+@pytest.mark.parametrize('theta', [-1.2, 0.3, 1.9, 3.0])
+def test_la_o_sale_a_lo_largo_de_la_ficha(theta):
+    # Es simétrica: puede salir boca abajo, pero no tumbada. La pinza la cogería por el lado largo
+    imagen, verdad = generar(4, n_fichas=0)
+    pegar_letra(imagen, verdad, 'O', 150, 120, theta)
+    (ficha,), _ = cadena.procesar(imagen)
+    assert ficha['letra'] == 'O'
+    assert abs(math.remainder(ficha['theta'] - theta, math.pi)) < math.radians(10)
+
+
 def test_cadena_completa_con_fichas_reales():
     # Fichas reales de Scrabble (recortes de test/datos) en una bandeja sintética con los 4
     # ArUco: la cadena entera, con las letras de verdad, tiene que dar letra, posición y theta
     imagen, verdad = generar(4, n_fichas=0)
     sitios = {'A': (80, 70, 0.0), 'B': (150, 70, 0.6), 'L': (220, 80, 2.0),
               'O': (80, 160, -1.2), 'V': (150, 170, -2.6), 'W': (220, 170, 1.4)}
-    datos = os.path.join(os.path.dirname(__file__), 'datos')
     for letra, (x, y, theta) in sitios.items():
-        ruta = sorted(glob.glob(os.path.join(datos, f'{letra}_g*_*.png')))[0]
-        giro = int(os.path.basename(ruta).split('_')[1][1:])  # rot90(recorte, giro): derecha
-        recorte = np.ascontiguousarray(np.rot90(cv2.imread(ruta), giro))
-        pegar_ficha(imagen, np.array(verdad['h_mm_a_px']), recorte, x, y, theta)
+        pegar_letra(imagen, verdad, letra, x, y, theta)
 
     fichas, _ = cadena.procesar(imagen)
     assert sorted(f['letra'] for f in fichas) == sorted(sitios)
     for f in fichas:
         x, y, theta = sitios[f['letra']]
         assert math.hypot(f['x'] - x, f['y'] - y) < 2.0  # mm
-        if f['letra'] != 'O':  # la O es simétrica: su giro no se puede saber
-            assert abs(math.remainder(f['theta'] - theta, 2 * math.pi)) < math.radians(10)
+        vuelta = math.pi if f['letra'] == 'O' else 2 * math.pi  # la O puede salir boca abajo
+        assert abs(math.remainder(f['theta'] - theta, vuelta)) < math.radians(10)
 
 
 def test_con_memoria_sigue_viendo_igual_aunque_se_tapen_dos_aruco(monkeypatch):

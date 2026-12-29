@@ -14,7 +14,7 @@ amarillo: la letra reconocida; rojo: `theta`, hacia la parte de arriba de la let
 |---|---|---|---|---|
 | Lente | `bandeja.corregir_lente` | `CalibracionCamara` con `camara_bandeja.yaml` | igual | Garai, Xabat, Mikel |
 | 1. Bandeja | `bandeja.py` | ArUco → homografía → enderezar (2 px/mm) | igual | Mikel |
-| 2. Detección | `deteccion.py` | umbral (Otsu) + contornos + `minAreaRect` | YOLO + `minAreaRect` en la caja | Garai |
+| 2. Detección | `deteccion.py` | varios umbrales + contornos + `minAreaRect` | YOLO + `minAreaRect` en la caja | Garai |
 | 3. Letra y giro | `letras.py` | plantillas de trazos de cada letra | **falta `reconocer_dl`** | Xabat |
 | 4. Unirlo todo | `cadena.py` | `theta = angulo + giro · 90°` | igual | Mikel |
 | 5. ROS | `nodo_fichas.py` | bandeja → `world` y `FichaArray` | igual | Mikel |
@@ -91,6 +91,16 @@ real, fichas con canto y sombra, ArUco pegados con 2° y 1 mm de error), con una
 - **Sin medir**: el reconocimiento DL no se ha tocado (los pesos no están en el repositorio), y falta repetir la
   prueba en el laboratorio.
 
+## Detección y giro de la O (29-12)
+
+- **Detección**: con sombras o con la mesa clara se perdían fichas. Ahora prueba varios umbrales (detalle y medidas en
+  [`DETECCION_FICHAS.md`](DETECCION_FICHAS.md)). En la bandeja simulada, la cadena lee bien 221 de 224 fichas; con la
+  detección de antes, 159. Ninguna letra cambiada por otra.
+- **La O** es simétrica y salía siempre con giro 0: la mitad de las veces la ficha iba tumbada y la pinza la cogía por
+  el lado largo. Ahora el giro sale de la ficha, que es más larga a lo alto de la letra (en las simuladas, 41 de 41
+  bien). En las fotos reales, 19 de las 22 letras que dicen su giro van a lo largo del lado largo; las otras 3 son la
+  misma ficha, vista muy de lado. Puede quedar boca abajo: sin la raya no se puede saber.
+
 ## Comprobado (09-12)
 
 - `test_cadena.py`: con 6 fichas reales (A, B, L, O, V, W) en una bandeja sintética, la cadena acierta las 6 letras,
@@ -103,7 +113,5 @@ real, fichas con canto y sombra, ArUco pegados con 2° y 1 mm de error), con una
 
 ## Pendiente
 
-- `ANCHO_MM` y `FONDO_MM` medidos en `bandeja.py` (ahora 300 × 250 mm provisionales).
-- B3: `bandeja.aruco_0` y `bandeja.angulo_0_1` en `mesa.yaml`.
 - `letras.reconocer_dl` (Xabat) para que el DL lo sea también en la letra.
 - Probar el nodo en el laboratorio y la cadena con fotos reales (los vídeos del 26-11 o la segunda sesión).

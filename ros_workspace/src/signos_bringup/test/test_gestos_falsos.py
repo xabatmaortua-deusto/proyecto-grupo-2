@@ -1,6 +1,8 @@
 """Tests de gestos_falsos.py: los mensajes que salen de lo que se escribe."""
 
-from signos_bringup.gestos_falsos import Deletreo, mensajes_de_palabra
+from itertools import islice
+
+from signos_bringup.gestos_falsos import con_repeticion, Deletreo, mensajes_de_palabra
 
 
 def test_cada_letra_publica_la_palabra_entera():
@@ -28,3 +30,9 @@ def test_se_ignora_lo_que_no_son_letras():
 def test_mensajes_de_una_palabra_entera():
     assert mensajes_de_palabra('bola') == [('B', False), ('BO', False), ('BOL', False),
                                            ('BOLA', False), ('BOLA', True)]
+
+
+def test_el_ultimo_mensaje_se_repite():
+    # Como el nodo de verdad: si el robot todavía no escuchaba, la palabra no se pierde
+    mensajes = con_repeticion(mensajes_de_palabra('b'))
+    assert list(islice(mensajes, 5)) == [('B', False)] + [('B', True)] * 4

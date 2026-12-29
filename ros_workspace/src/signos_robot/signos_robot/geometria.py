@@ -57,6 +57,12 @@ DESVIO_MAX = radians(30)
 GIRO_MAX_RECTA = radians(60)
 
 
+# Lo que se deja girar para ir a home al empezar. Trabajando, la base va de -89° a 20° y la muñeca gira media vuelta;
+# con más, el brazo barrería sitios por los que nunca pasa y que MoveIt no conoce (personas, otras mesas)
+GIRO_MAX_BASE = radians(120)
+GIRO_MAX_HOME = radians(185)
+
+
 def mas_cercana(angulo: float, referencia: float) -> float:
     """El mismo ángulo, con las vueltas enteras que lo dejan más cerca de `referencia`."""
     return referencia + normalizar(angulo - referencia)
@@ -65,6 +71,12 @@ def mas_cercana(angulo: float, referencia: float) -> float:
 def misma_postura(articulaciones: list, referencia: list) -> bool:
     """Di si el brazo está colocado como en `referencia`: ni el codo al revés ni vueltas de más."""
     return all(abs(a - r) <= CAMBIO_MAX for a, r in zip(articulaciones, referencia))
+
+
+def muy_girado(articulaciones: list, home: list) -> bool:
+    """Di si para ir a home habría que dar media vuelta a la base o una vuelta entera a otra articulación."""
+    giros = [abs(a - h) for a, h in zip(articulaciones, home)]
+    return giros[0] > GIRO_MAX_BASE or max(giros) > GIRO_MAX_HOME
 
 
 def giro_maximo(puntos: list) -> float:
@@ -82,6 +94,14 @@ def girar_z(q: tuple, angulo: float) -> tuple:
     x, y, z, w = q
     s, c = sin(angulo / 2), cos(angulo / 2)
     return (c * x - s * y, c * y + s * x, c * z + s * w, c * w - s * z)
+
+
+def rotar(q: tuple, v: tuple) -> tuple:
+    """El vector v (x, y, z) girado por el cuaternión q (x, y, z, w)."""
+    qx, qy, qz, qw = q
+    x, y, z = v
+    tx, ty, tz = 2 * (qy * z - qz * y), 2 * (qz * x - qx * z), 2 * (qx * y - qy * x)
+    return (x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx)
 
 
 def posicion_hueco(config: dict, n: int) -> tuple:

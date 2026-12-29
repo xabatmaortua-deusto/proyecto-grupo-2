@@ -11,8 +11,11 @@ persona baja los brazos).
 Por teclado, cada letra escrita (y pulsar Intro) es una letra validada; se pueden escribir varias
 de golpe. Intro sin nada termina la palabra, y lo que se escriba después empieza otra. Con
 `palabra` el nodo la manda solo: es lo que usa simulacion.launch.py, porque un launch no puede
-leer el teclado.
+leer el teclado. El último mensaje se repite, como hace el nodo de verdad: si el robot aún no
+estaba escuchando, la palabra no se pierde.
 """
+
+from itertools import chain, repeat
 
 TOPIC = '/signos/palabra'
 PERIODO_S = 2.0  # con `palabra`, segundos entre una letra y la siguiente
@@ -45,6 +48,11 @@ def mensajes_de_palabra(palabra):
     return deletreo.escribir(palabra) + deletreo.escribir('')
 
 
+def con_repeticion(mensajes):
+    """Devuelve los mensajes uno a uno y, cuando se acaban, el último sin parar."""
+    return chain(mensajes, repeat(mensajes[-1]))
+
+
 def main():
     """Publica la palabra de `palabra` o, si no hay, la que se escriba por teclado."""
     import rclpy
@@ -56,20 +64,19 @@ def main():
     palabra = nodo.declare_parameter('palabra', '').value
     publicador = nodo.create_publisher(PalabraEnCurso, TOPIC, 10)
 
+    dicho = None
+
     def publicar(texto, terminada):
+        nonlocal dicho
         publicador.publish(PalabraEnCurso(texto=texto, terminada=terminada))
-        nodo.get_logger().info(texto + (' (terminada)' if terminada else ''))
+        if (texto, terminada) != dicho:  # las repeticiones no llenan el log
+            nodo.get_logger().info(texto + (' (terminada)' if terminada else ''))
+        dicho = (texto, terminada)
 
     try:
         if palabra:
-            pendientes = mensajes_de_palabra(palabra)
-
-            def siguiente():
-                publicar(*pendientes.pop(0))
-                if not pendientes:
-                    temporizador.cancel()
-
-            temporizador = nodo.create_timer(PERIODO_S, siguiente)
+            mensajes = con_repeticion(mensajes_de_palabra(palabra))
+            nodo.create_timer(PERIODO_S, lambda: publicar(*next(mensajes)))
             rclpy.spin(nodo)
         else:
             # Solo publica: no hace falta spin, se lee el teclado hasta Ctrl+C o Ctrl+D
